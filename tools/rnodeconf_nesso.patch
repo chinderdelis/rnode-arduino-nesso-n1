@@ -1,13 +1,14 @@
 # rnodeconf 2.5.0: recognize the Arduino Nesso N1 (product 0xEC, models 0xEF/0xF1).
 # Apply from the RNS package root: patch -p1 < rnodeconf_nesso.patch
-# This fixes info/config output only. Firmware update still requires a Nesso
-# release asset named rnode_firmware_nesso_n1.zip and a compatible release.json.
+# Adds info/config support and firmware update support. The update path needs
+# esptool 4.6 or newer and uses the downstream release assets:
+# https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases
 --- a/RNS/Utilities/rnodeconf.py
 +++ b/RNS/Utilities/rnodeconf.py
 @@ -227,6 +227,10 @@
      MODEL_FF       = 0xFF
      MODEL_FE       = 0xFE
- 
+
 +    PRODUCT_NESSO_N1 = 0xEC
 +    MODEL_EF         = 0xEF # Nesso N1, 868/915 MHz with SX1262
 +    MODEL_F1         = 0xF1 # Nesso N1, 433 MHz with SX1262
@@ -21,7 +22,7 @@
      ROM.PRODUCT_XIAO_S3: "Seeed XIAO ESP32S3 Wio-SX1262",
 +    ROM.PRODUCT_NESSO_N1: "Arduino Nesso N1",
  }
- 
+
  platforms = {
 @@ -352,6 +357,8 @@
      0x21: [820000000, 960000000, 22, "820 - 960 MHz", "rnode_firmware_opencom_xl.zip", "SX1262 + SX1280"],
@@ -32,3 +33,74 @@
      0xFE: [100000000, 1100000000, 17, "(Band capabilities unknown)", None, "Unknown"],
      0xFF: [100000000, 1100000000, 14, "(Band capabilities unknown)", None, "Unknown"],
  }
+@@ -1269,7 +1276,10 @@
+                 try:
+                     # if custom firmware url, download latest release
+                     if selected_version == None and fw_url == None:
+-                        urlretrieve(firmware_version_url, UPD_DIR+"/release_info.json")
++                        if fw_filename == "rnode_firmware_nesso_n1.zip":
++                            urlretrieve("https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/latest/download/release.json", UPD_DIR+"/release_info.json")
++                        else:
++                            urlretrieve(firmware_version_url, UPD_DIR+"/release_info.json")
+                         import json
+                         with open(UPD_DIR+"/release_info.json", "rb") as rif:
+                             rdat = json.loads(rif.read())
+@@ -1282,6 +1292,8 @@
+                         if fw_url != None:
+                             if selected_version == None:
+                                 version_url = fw_url+"latest/download/release.json"
++                            elif fw_filename == "rnode_firmware_nesso_n1.zip":
++                                version_url = fw_url+"download/nesso-n1-fw-"+selected_version+"/release.json"
+                             else:
+                                 version_url = fw_url+"download/"+selected_version+"/release.json"
+                         else:
+@@ -1354,10 +1366,16 @@
+
+             # if custom firmware url, use it
+             if fw_url != None:
+-                update_target_url = fw_url+"download/"+selected_version+"/"+fw_filename
++                if fw_filename == "rnode_firmware_nesso_n1.zip":
++                    update_target_url = fw_url+"download/nesso-n1-fw-"+selected_version+"/"+fw_filename
++                else:
++                    update_target_url = fw_url+"download/"+selected_version+"/"+fw_filename
+                 RNS.log("Retrieving firmware from custom url "+update_target_url)
+             else:
+-                update_target_url = firmware_update_url+selected_version+"/"+fw_filename
++                if fw_filename == "rnode_firmware_nesso_n1.zip":
++                    update_target_url = "https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/download/nesso-n1-fw-"+selected_version+"/"+fw_filename
++                else:
++                    update_target_url = firmware_update_url+selected_version+"/"+fw_filename
+
+             try:
+                 if not os.path.isdir(UPD_DIR+"/"+selected_version):
+@@ -2789,6 +2807,30 @@
+                     RNS.log("Please install \""+flasher+"\" and try again.")
+                     graceful_exit()
+             elif platform == ROM.PLATFORM_ESP32:
++                if fw_filename == "rnode_firmware_nesso_n1.zip":
++                    flasher = which("esptool")
++                    if flasher is None:
++                        RNS.log("")
++                        RNS.log("The Nesso N1 update requires esptool 4.6 or newer.")
++                        RNS.log("Install it with: pipx install esptool")
++                        RNS.log("")
++                        graceful_exit()
++                    return [
++                        flasher,
++                        "--chip", "esp32c6",
++                        "--port", args.port,
++                        "--baud", args.baud_flash,
++                        "--before", "default_reset",
++                        "--after", "hard_reset",
++                        "write_flash", "-z",
++                        "--flash_mode", "qio",
++                        "--flash_freq", "80m",
++                        "--flash_size", "16MB",
++                        "0xe000",  UPD_DIR+"/"+selected_version+"/rnode_firmware_nesso_n1.boot_app0",
++                        "0x0",     UPD_DIR+"/"+selected_version+"/rnode_firmware_nesso_n1.bootloader",
++                        "0x10000", UPD_DIR+"/"+selected_version+"/rnode_firmware_nesso_n1.bin",
++                        "0x8000",  UPD_DIR+"/"+selected_version+"/rnode_firmware_nesso_n1.partitions",
++                    ]
+                 numeric_version = float(selected_version)
+                 flasher_dir = UPD_DIR+"/"+selected_version
+                 flasher = flasher_dir+"/esptool.py"

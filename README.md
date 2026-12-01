@@ -50,7 +50,7 @@ as an experimental port, not a working Reticulum modem.
 | EEPROM product ID | `0xEC` (`PRODUCT_NESSO_N1`) | Identifies the Nesso N1 product family in the provisioning info block. |
 | EEPROM model ID | `0xEF` (`MODEL_EF`) | 868/915 MHz SX1262 variant; the 433 MHz variant is `0xF1`. |
 | Provisioning tool | `tools/provision_nesso.py` | Required because upstream `rnodeconf` does not know these IDs. |
-| `rnodeconf` patch | `tools/rnodeconf_nesso.patch` | Adds the Nesso product/model IDs to `rnodeconf` 2.5.0 for info/config output; it does not add firmware-update assets. |
+| `rnodeconf` patch | `tools/rnodeconf_nesso.patch` | Adds the Nesso product/model IDs and firmware-update path to `rnodeconf` 2.5.0; update requires `esptool` 4.6 or newer. |
 
 ### Resource usage and image sizes
 
@@ -143,8 +143,9 @@ These items must not be assumed to work just because the board boots:
 Status: **not yet verified**.
 
 - Upstream `rnodeconf` does not know the Nesso N1 product/model IDs
-  (`0xEC`/`0xEF`), so auto-install, detection and firmware update through
-  `rnodeconf` are not expected to work.
+  (`0xEC`/`0xEF`). Apply `tools/rnodeconf_nesso.patch` to add detection,
+  configuration and the firmware-update path. The update path is implemented
+  but has not yet been hardware-tested end-to-end.
 - The firmware exposes RNode KISS/HDLC over USB serial. The intended integration
   path is Reticulum's `RNodeInterface` pointed at the Nesso serial port, but no
   end-to-end test with Reticulum or Sideband has been performed.
@@ -246,9 +247,31 @@ in the NVS partition, not in the application image.
 - **Full-flash backup/restore:** restores the complete NVS state, including
   provisioning.
 
+### rnodeconf update
+
+Apply the patch from the RNS package root, then update the device:
+
+```bash
+patch -p1 < /path/to/rnode-arduino-nesso-n1/tools/rnodeconf_nesso.patch
+rnodeconf /dev/ttyACM0 --update
+```
+
+The patch makes `rnodeconf` use the downstream `release.json` and
+`rnode_firmware_nesso_n1.zip` assets. It requires `esptool` 4.6 or newer in
+`PATH` because the ESP32-C6 needs the `esp32c6` target. To use an explicit
+release base URL:
+
+```bash
+rnodeconf /dev/ttyACM0 --update \
+  --fw-url https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/
+```
+
+This update path is implemented but not yet hardware-tested end-to-end.
+
 ### Provision after flashing
 
-`rnodeconf` does not currently know the Nesso N1, so use the included helper:
+Upstream `rnodeconf` does not know the Nesso N1. Use the included helper, or
+apply the patch above before provisioning:
 
 ```bash
 python3 tools/provision_nesso.py \

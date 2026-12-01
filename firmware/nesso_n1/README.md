@@ -14,6 +14,8 @@ remaining limitations.
 | `bootloader.bin` | `0x0` | 20720 | ESP32-C6 bootloader |
 | `partitions.bin` | `0x8000` | 3072 | Partition table |
 | `boot_app0.bin` | `0xe000` | 8192 | OTA selector |
+| `rnode_firmware_nesso_n1.zip` | — | 587847 | Package used by `rnodeconf --update` |
+| `release.json` | — | — | Version and hash metadata for `rnodeconf` |
 | `SHA256SUMS` | — | — | SHA-256 checksums |
 
 ## Version
@@ -57,6 +59,18 @@ python3 tools/provision_nesso.py \
   --firmware firmware/nesso_n1/firmware.bin \
   --yes
 ```
+
+## rnodeconf update
+
+Apply `tools/rnodeconf_nesso.patch` from the RNS package root, then run:
+
+```bash
+rnodeconf /dev/ttyACM0 --update
+```
+
+This requires `esptool` 4.6 or newer in `PATH`. The update path uses
+`release.json` and `rnode_firmware_nesso_n1.zip`; it is implemented but not yet
+hardware-tested end-to-end.
 
 Verify the result:
 
