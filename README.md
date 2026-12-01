@@ -56,14 +56,20 @@ as an experimental port, not a working Reticulum modem.
 
 | Metric | Value | Meaning |
 |--------|-------|---------|
-| RAM usage | `120152 / 327680` bytes (`36.7%`) | Static RAM reported by PlatformIO for this build. |
-| Flash usage | `930566 / 1310720` bytes (`71.0%`) | Program storage reported by PlatformIO inside the application partition. |
-| Application image | `978128` bytes | Size of the final `firmware.bin` file. It includes the ESP32 image/segment headers, alignment padding and the 32-byte appended digest. |
+| RAM usage | `120152 / 327680` bytes (`36.7%`) | Static RAM reported by the PlatformIO build used for the published `1.86` images. |
+| Flash usage | `930566 / 1310720` bytes (`71.0%`) | Program storage reported by the PlatformIO build inside its OTA application partition (`0x140000` bytes). |
+| Application image | `978128` bytes | Size of the published `firmware.bin`. It includes the ESP32 image/segment headers, alignment padding and the 32-byte appended digest. |
 | Factory image | `1043664` bytes | Merged image: bootloader + partition table + OTA selector + application. |
 
-The PlatformIO flash figure and the `.bin` file size are different
-measurements. Use the percentage for partition headroom and the file size for
-storage or transfer.
+The flash figure and the `.bin` file size are different measurements. Use the
+percentage for partition headroom and the file size for storage or transfer.
+
+The published `1.86` images were built with PlatformIO and use the OTA layout
+(two `0x140000`-byte app slots). The Arduino CLI build described below uses
+`PartitionScheme=no_ota` (one `0x200000`-byte app slot); it reports
+`114708 / 327680` bytes RAM (`35%`), `843302 / 2097152` bytes flash (`40%`) and
+a `843408`-byte application image. It is a different, independently verified
+build and is not byte-identical to the published images.
 
 ### Firmware hashes
 
@@ -178,7 +184,55 @@ The Nesso N1 display path is intentionally different from the small OLED boards:
 
 ## Build
 
-The port is built with [PlatformIO](https://platformio.org/):
+Two build paths are supported. The Arduino CLI path is the one verified with
+the ESP32 core version currently used for testing; the PlatformIO path is the
+one that produced the published `1.86` images. They use different partition
+layouts, so do not expect byte-identical output.
+
+### Arduino CLI (verified build)
+
+The Arduino CLI build uses ESP32 core `3.3.11`, which ships the built-in
+`esp32:esp32:arduino_nesso_n1` board definition. From the repository root:
+
+```bash
+make prep-esp32-nesso
+make firmware-nesso_n1
+make upload-nesso_n1
+make release-nesso_n1
+```
+
+- `prep-esp32-nesso` installs the core and the required libraries.
+- `firmware-nesso_n1` compiles with this FQBN:
+
+  ```text
+  esp32:esp32:arduino_nesso_n1:PartitionScheme=no_ota,UploadSpeed=460800
+  ```
+
+  and the extra flags `-DBOARD_MODEL=0x43 -DMODEM=0x03`.
+- `upload-nesso_n1` flashes over `/dev/ttyACM0`; edit the port in `Makefile` if
+  yours is different.
+- `release-nesso_n1` copies the image and writes
+  `Release/rnode_firmware_nesso_n1.zip`.
+
+Build output is written to `build/esp32.esp32.arduino_nesso_n1/`:
+
+| File | Purpose |
+|------|---------|
+| `RNode_Firmware.ino.bin` | application image, offset `0x10000` |
+| `RNode_Firmware.ino.bootloader.bin` | ESP32-C6 bootloader, offset `0x0` |
+| `RNode_Firmware.ino.partitions.bin` | partition table, offset `0x8000` |
+| `boot_app0.bin` | OTA selector, offset `0xe000` |
+
+This configuration uses `PartitionScheme=no_ota`, so the partition table has a
+single `0x200000`-byte application slot instead of the OTA slots used by the
+published images. Flash the same file names at the offsets above if you need to
+write them manually.
+
+### PlatformIO (published images)
+
+The published `1.86` firmware assets were produced with
+[PlatformIO](https://platformio.org/) from the checked-in `platformio.ini`,
+`boards/arduino_nesso_n1.json` and `variants/arduino_nesso_n1/`:
 
 ```bash
 pio run -e nesso_n1
@@ -195,9 +249,9 @@ Build output is written to `.pio/build/nesso_n1/`:
 | `firmware.bin` | application image, offset `0x10000` |
 | `firmware.factory.bin` | complete merged image, offset `0x0` |
 
-The build maps the local home directory to `/home/user` in embedded debug
-strings, so local usernames and source paths are not included in the firmware
-images.
+The PlatformIO configuration maps the local home directory to `/home/user` in
+embedded debug strings (`-ffile-prefix-map` and `-fmacro-prefix-map`), so local
+usernames and source paths are not included in those firmware images.
 
 ## Flash prebuilt binaries
 
@@ -356,3 +410,22 @@ chinderdelis. Upstream RNode Firmware is Copyright (C) 2024 Mark Qvist /
 unsigned.io; the SX126x and SX127x drivers are MIT-licensed. See
 [`NOTICE`](./NOTICE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
 for attributions and third-party license texts.
+
+## Italiano
+
+Port sperimentale del firmware RNode per Arduino Nesso N1 (ESP32-C6 + SX1262),
+basato su [RNode Firmware](https://github.com/markqvist/RNode_Firmware) di Mark
+Qvist. Non è una release di produzione: usarlo con cautela.
+
+Verificato su hardware fisico: avvio ed enumerazione USB, KISS/HDLC su USB,
+provisioning, display in landscape, `KEY1`, inizializzazione SX1262 e comando
+TX (senza prova RF), avvio/stop BLE, batteria e update con `rnodeconf` patchato.
+**Non** verificati: collegamento LoRa end-to-end, Reticulum/Sideband, trasporto
+dati BLE, sleep/power-off, `KEY2`, Grove e display portrait.
+
+Il README documenta due build non identiche: Arduino CLI (core 3.3.11,
+`PartitionScheme=no_ota`) e PlatformIO (usata per le immagini 1.86 pubblicate,
+layout OTA). I binari pronti sono in `firmware/nesso_n1/`.
+
+Licenza `GPL-3.0-or-later`. Copyright del port: chinderdelis; firmware
+originale: Mark Qvist / unsigned.io.
