@@ -69,7 +69,9 @@ The published `1.86` images were built with PlatformIO and use the OTA layout
 `PartitionScheme=no_ota` (one `0x200000`-byte app slot); it reports
 `114708 / 327680` bytes RAM (`35%`), `843302 / 2097152` bytes flash (`40%`) and
 a `843408`-byte application image. It is a different, independently verified
-build and is not byte-identical to the published images.
+build and is not byte-identical to the published images. Part of the size
+difference is the HAL log level: the PlatformIO build keeps error-level HAL
+log strings, while the Arduino CLI build compiles them out (see Build).
 
 ### Firmware hashes
 
@@ -252,6 +254,30 @@ Build output is written to `.pio/build/nesso_n1/`:
 The PlatformIO configuration maps the local home directory to `/home/user` in
 embedded debug strings (`-ffile-prefix-map` and `-fmacro-prefix-map`), so local
 usernames and source paths are not included in those firmware images.
+
+### Why the two builds differ
+
+The two paths do not produce the same binary. The main differences are:
+
+- **HAL log level.** The Arduino CLI build uses the core `DebugLevel=none` menu
+  option, so it compiles with `-DCORE_DEBUG_LEVEL=0` and drops the ESP32 HAL log
+  calls. The PlatformIO build does not set `CORE_DEBUG_LEVEL`, so the framework
+  falls back to its `sdkconfig` default
+  (`CONFIG_ARDUHAL_LOG_DEFAULT_LEVEL=1`, error level). The published image
+  therefore keeps the HAL error-log strings and their formatting code, which
+  contributes to its larger size.
+- **Partition layout.** The Makefile uses `PartitionScheme=no_ota` (one
+  `0x200000`-byte app slot). PlatformIO uses the board's Arduino `default` 4 MB
+  layout (two `0x140000`-byte app slots), which is what the published images
+  contain.
+- **Library resolution.** `platformio.ini` resolves `Crypto` and the Adafruit
+  ST7735/ST7789 library from ranged dependencies and does not pin the
+  `espressif32` platform version. The Arduino CLI path installs whatever
+  versions are current at prep time. Neither path is fully reproducible on its
+  own.
+
+The bootloader is identical in both cases because both use ESP32 core `3.3.11`;
+the differences above are build configuration, not a different core.
 
 ## Flash prebuilt binaries
 
