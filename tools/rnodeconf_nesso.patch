@@ -1,0 +1,34 @@
+# rnodeconf 2.5.0: recognize the Arduino Nesso N1 (product 0xEC, models 0xEF/0xF1).
+# Apply from the RNS package root: patch -p1 < rnodeconf_nesso.patch
+# This fixes info/config output only. Firmware update still requires a Nesso
+# release asset named rnode_firmware_nesso_n1.zip and a compatible release.json.
+--- a/RNS/Utilities/rnodeconf.py
++++ b/RNS/Utilities/rnodeconf.py
+@@ -227,6 +227,10 @@
+     MODEL_FF       = 0xFF
+     MODEL_FE       = 0xFE
+ 
++    PRODUCT_NESSO_N1 = 0xEC
++    MODEL_EF         = 0xEF # Nesso N1, 868/915 MHz with SX1262
++    MODEL_F1         = 0xF1 # Nesso N1, 433 MHz with SX1262
++
+     ADDR_PRODUCT   = 0x00
+     ADDR_MODEL     = 0x01
+     ADDR_HW_REV    = 0x02
+@@ -293,6 +297,7 @@
+     ROM.PRODUCT_OPENCOM_XL: "openCom XL",
+     ROM.PRODUCT_HELTEC_T114: "Heltec Mesh Node T114",
+     ROM.PRODUCT_XIAO_S3: "Seeed XIAO ESP32S3 Wio-SX1262",
++    ROM.PRODUCT_NESSO_N1: "Arduino Nesso N1",
+ }
+ 
+ platforms = {
+@@ -352,6 +357,8 @@
+     0x21: [820000000, 960000000, 22, "820 - 960 MHz", "rnode_firmware_opencom_xl.zip", "SX1262 + SX1280"],
+     0xDE: [420000000, 520000000, 22, "420 - 520 MHz", "rnode_firmware_xiao_esp32s3.zip", "SX1262"],
+     0xDD: [850000000, 950000000, 22, "850 - 950 MHz", "rnode_firmware_xiao_esp32s3.zip", "SX1262"],
++    0xEF: [868000000, 928000000, 22, "868 - 928 MHz", "rnode_firmware_nesso_n1.zip", "SX1262"],
++    0xF1: [410000000, 525000000, 22, "410 - 525 MHz", "rnode_firmware_nesso_n1.zip", "SX1262"],
+     0xFE: [100000000, 1100000000, 17, "(Band capabilities unknown)", None, "Unknown"],
+     0xFF: [100000000, 1100000000, 14, "(Band capabilities unknown)", None, "Unknown"],
+ }
