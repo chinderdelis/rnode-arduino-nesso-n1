@@ -44,11 +44,12 @@ as an experimental port, not a working Reticulum modem.
 
 | Field | Value | Meaning |
 |-------|-------|---------|
-| RNode firmware | `1.56` (`0x0156`) | Firmware/protocol version reported by the firmware. |
+| RNode firmware | `1.86` (`0x0156`, hexadecimal) | Firmware/protocol version reported by the firmware. |
 | Compile-time board ID | `0x43` (`BOARD_MODEL`) | Selects the Nesso pin/peripheral map at build time. It is **not** the EEPROM product or model value. |
 | EEPROM product ID | `0xEC` (`PRODUCT_NESSO_N1`) | Identifies the Nesso N1 product family in the provisioning info block. |
 | EEPROM model ID | `0xEF` (`MODEL_EF`) | 868/915 MHz SX1262 variant; the 433 MHz variant is `0xF1`. |
 | Provisioning tool | `tools/provision_nesso.py` | Required because upstream `rnodeconf` does not know these IDs. |
+| `rnodeconf` patch | `tools/rnodeconf_nesso.patch` | Adds the Nesso product/model IDs to `rnodeconf` 2.5.0 for info/config output; it does not add firmware-update assets. |
 
 ### Resource usage and image sizes
 
@@ -75,7 +76,10 @@ digest, the other is that appended digest itself.
 
 Prebuilt binaries, flashing instructions and checksums are in
 [`firmware/nesso_n1/`](./firmware/nesso_n1/), and attached to the
-[`nesso-n1-fw-1.56` release](https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/tag/nesso-n1-fw-1.56).
+[`nesso-n1-fw-1.86` release](https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/tag/nesso-n1-fw-1.86).
+
+The older `nesso-n1-fw-1.56` tag is a legacy misnamed tag for the same
+firmware; `0x0156` is hexadecimal for version 1.86.
 
 ## Verified on physical hardware
 

@@ -18,7 +18,7 @@ remaining limitations.
 
 ## Version
 
-- RNode firmware: `1.56` (`0x0156`)
+- RNode firmware: `1.86` (`0x0156`, hexadecimal)
 - Compile-time board ID: `0x43` (selects the Nesso pin/peripheral map; not the EEPROM value)
 - EEPROM product/model: `0xEC` / `0xEF` (868/915 MHz); `0xF1` is the 433 MHz model
 - App image SHA-256: `d952dc9a19f38227f9ea64acaf822d9c9b1960c0835f949a25ec4bd99c420589`

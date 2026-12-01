@@ -30,7 +30,7 @@ body:
     attributes:
       label: Firmware version and hash
       description: RNode version, release tag or commit, and embedded firmware hash if known.
-      placeholder: "1.56, nesso-n1-fw-1.56, 127d0a50..."
+      placeholder: "1.86, nesso-n1-fw-1.86, 127d0a50..."
     validations:
       required: true
 
