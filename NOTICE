@@ -1,0 +1,23 @@
+RNode Firmware for Arduino Nesso N1
+Copyright (C) 2026 chinderdelis
+
+This repository contains an unofficial port of the RNode Firmware to the
+Arduino Nesso N1 (ESP32-C6 + SX1262). It is not affiliated with or endorsed by
+Mark Qvist, unsigned.io, Arduino, M5Stack or Adafruit.
+
+The upstream RNode Firmware is Copyright (C) 2024 Mark Qvist / unsigned.io and
+is licensed under the GNU General Public License v3.0. The original upstream
+README and copyright notices are preserved in README_UPSTREAM.md and in the
+source files.
+
+Nesso N1 board support, BLE serial integration, display/power/input changes,
+build definitions, provisioning tools and release tooling added by this port
+are Copyright (C) 2026 chinderdelis and are licensed under the GNU General
+Public License v3.0 or later (GPL-3.0-or-later), unless a file states otherwise.
+
+The SX126x and SX127x radio drivers are Copyright Sandeep Mistry, Mark Qvist
+and Jacob Eva, and are licensed under the MIT License. Third-party libraries
+used to build the firmware retain their own licenses. See
+THIRD_PARTY_NOTICES.md for details and license texts.
+
+The full GPL-3.0 text is in LICENSE.

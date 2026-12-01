@@ -1,4 +1,5 @@
-// Copyright (C) 2026
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 chinderdelis
 //
 // Board support for the Arduino Nesso N1 (M5Stack / Arduino)
 // ESP32-C6 + SX1262. The LoRa control lines (NRST, ANT_SW, LNA_EN) and the

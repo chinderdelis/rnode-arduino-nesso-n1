@@ -1,4 +1,5 @@
-// Copyright (C) 2026
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 chinderdelis
 //
 // Board support for the Arduino Nesso N1 (M5Stack / Arduino)
 //

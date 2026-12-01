@@ -72,3 +72,9 @@ From the repository root:
 cd firmware/nesso_n1
 sha256sum -c SHA256SUMS
 ```
+
+## License
+
+The firmware is distributed under `GPL-3.0-or-later`. See
+[`../../LICENSE`](../../LICENSE), [`../../NOTICE`](../../NOTICE) and
+[`../../THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).

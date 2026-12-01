@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 chinderdelis
+
 """Provision an RNode Nesso N1 over the KISS serial protocol.
 
 The upstream `rnodeconf` utility does not know the Nesso N1 (product 0xEC,

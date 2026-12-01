@@ -17,8 +17,9 @@
 
 This is an unofficial port of the [RNode Firmware](https://github.com/markqvist/RNode_Firmware)
 to the **Arduino Nesso N1** (ESP32-C6 + SX1262). It is based on the upstream
-RNode Firmware by Mark Qvist and is distributed under the same **GPLv3** license.
-All original copyrights remain with their respective authors.
+RNode Firmware by Mark Qvist and is distributed under the same
+**GPL-3.0-or-later** license. All original copyrights remain with their
+respective authors.
 
 **Current status:** the board boots, provisions, renders the RNode UI and accepts
 TX commands, but end-to-end LoRa communication is not yet demonstrated. Treat it
@@ -316,5 +317,12 @@ The upstream project remains the authoritative source for generic RNode behavior
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0**, the same
-license as the upstream RNode Firmware. See [`LICENSE`](./LICENSE) for details.
+This project is licensed under the **GNU General Public License v3.0 or later**
+(`GPL-3.0-or-later`), the same license family as the upstream RNode Firmware.
+See [`LICENSE`](./LICENSE) for the full text.
+
+Nesso N1 board support, build files and tools are Copyright (C) 2026
+chinderdelis. Upstream RNode Firmware is Copyright (C) 2024 Mark Qvist /
+unsigned.io; the SX126x and SX127x drivers are MIT-licensed. See
+[`NOTICE`](./NOTICE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
+for attributions and third-party license texts.

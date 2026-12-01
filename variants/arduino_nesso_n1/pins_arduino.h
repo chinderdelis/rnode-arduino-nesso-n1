@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 chinderdelis
+
 #ifndef Pins_Arduino_h
 #define Pins_Arduino_h
 

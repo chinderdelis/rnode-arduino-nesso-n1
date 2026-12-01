@@ -45,7 +45,8 @@ issues, pull requests or logs.
   when behavior changes.
 - Update checksums and release notes if prebuilt binaries are replaced.
 - Do not commit local build output, full flash dumps or personal paths.
-- Preserve upstream copyright notices and keep the project under GPLv3.
+- Preserve upstream copyright notices and keep the project under
+  `GPL-3.0-or-later`.
 
 ## Security
 

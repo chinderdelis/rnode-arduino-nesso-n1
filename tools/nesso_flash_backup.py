@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 chinderdelis
+
 """Full-flash backup / restore helper for the Arduino Nesso N1 (ESP32-C6).
 
 The Nesso N1 ships with Meshtastic. Before flashing the experimental RNode

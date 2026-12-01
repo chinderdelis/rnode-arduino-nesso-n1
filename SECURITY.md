@@ -38,5 +38,6 @@ Security reports are especially relevant for:
 - Firmware update and provisioning paths.
 - Handling of untrusted serial or over-the-air input.
 
-This project is not production-ready, is distributed under GPLv3 and is provided
-without warranty. See [`LICENSE`](./LICENSE) for the full license terms.
+This project is not production-ready, is distributed under
+`GPL-3.0-or-later` and is provided without warranty. See
+[`LICENSE`](./LICENSE) for the full license terms.
