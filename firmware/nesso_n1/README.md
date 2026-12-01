@@ -69,8 +69,11 @@ rnodeconf /dev/ttyACM0 --update
 ```
 
 This requires `esptool` 4.6 or newer in `PATH`. The update path uses
-`release.json` and `rnode_firmware_nesso_n1.zip`; it is implemented but not yet
-hardware-tested end-to-end.
+`release.json` and `rnode_firmware_nesso_n1.zip`. It was tested on a physical
+Nesso N1 with `rnodeconf` 2.5.0 and `esptool` 4.7.0, both with the default latest
+release and with an explicit `--fw-url`; provisioning and the firmware-hash
+target were preserved. The unsigned local build still triggers the expected
+“Device signature validation failed” warning.
 
 Verify the result:
 

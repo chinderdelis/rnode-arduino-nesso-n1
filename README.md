@@ -91,6 +91,7 @@ The following items were checked on a physical Nesso N1 running this build:
 | Boot | Firmware boots and enumerates over USB. |
 | USB serial | RNode KISS/HDLC communication works for configuration and status commands. |
 | Provisioning | EEPROM info block, configuration, lock byte and firmware hash are written and verified. |
+| Firmware update | Patched `rnodeconf --update` downloaded, flashed and reconnected successfully; provisioning and firmware hash were preserved. Tested with the default latest release and with an explicit `--fw-url`. |
 | Display | Full RNode UI is rendered correctly in landscape on the 240x135 panel. |
 | Button | `KEY1` blanks and unblanks the display; `CMD_DISP_INT` also unblanks it. |
 | Radio initialization | SX1262 starts successfully with the expected EU868 configuration. |
@@ -121,8 +122,9 @@ These items must not be assumed to work just because the board boots:
   over BLE were not completed.
 - **Display modes:** portrait orientation, recondition mode, automatic display
   blanking and the console/update screens were not validated.
-- **Firmware update flow:** the RNode firmware-update display path was not
-  validated.
+- **On-device firmware update display:** the RNode display path shown during
+  firmware updates was not validated. The host-side `rnodeconf --update` path
+  is tested.
 - **Wi-Fi / RNode Remote:** RNode's Wi-Fi Remote transport (TCP KISS on port
   `7633`, AP/STA mode) is disabled for this board (`HAS_WIFI=false`); it is not
   implemented or tested.
@@ -144,8 +146,8 @@ Status: **not yet verified**.
 
 - Upstream `rnodeconf` does not know the Nesso N1 product/model IDs
   (`0xEC`/`0xEF`). Apply `tools/rnodeconf_nesso.patch` to add detection,
-  configuration and the firmware-update path. The update path is implemented
-  but has not yet been hardware-tested end-to-end.
+  configuration and the firmware-update path. The update path has been
+  hardware-tested end-to-end; Reticulum itself has not.
 - The firmware exposes RNode KISS/HDLC over USB serial. The intended integration
   path is Reticulum's `RNodeInterface` pointed at the Nesso serial port, but no
   end-to-end test with Reticulum or Sideband has been performed.
@@ -266,7 +268,12 @@ rnodeconf /dev/ttyACM0 --update \
   --fw-url https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/
 ```
 
-This update path is implemented but not yet hardware-tested end-to-end.
+This update path was tested on a physical Nesso N1 with `rnodeconf` 2.5.0 and
+`esptool` 4.7.0, both with the default latest release and with the explicit
+`--fw-url` above. The update preserved provisioning and the firmware-hash
+target. The device is unsigned, so `rnodeconf` still prints its
+“Device signature validation failed” warning; that is expected for a local
+build without a signing key.
 
 ### Provision after flashing
 
