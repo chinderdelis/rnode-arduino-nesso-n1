@@ -97,14 +97,14 @@ The following items were checked on a physical Nesso N1 running this build:
 | Area | Result |
 |------|--------|
 | Boot | Firmware boots and enumerates over USB. |
-| USB serial | RNode KISS/HDLC communication works for configuration and status commands. |
+| USB serial | RNode KISS/HDLC communication works for configuration and status commands. A 500-frame `DETECT` burst returned 500/500 responses (~4.5k responses/s). |
 | Provisioning | EEPROM info block, configuration, lock byte and firmware hash are written and verified. |
 | Firmware update | Patched `rnodeconf --update` downloaded, flashed and reconnected successfully; provisioning and firmware hash were preserved. Tested with the default latest release and with an explicit `--fw-url`. |
 | Display | Full RNode UI is rendered correctly in landscape on the 240x135 panel. |
 | Button | `KEY1` blanks and unblanks the display; `CMD_DISP_INT` also unblanks it. |
 | Radio initialization | SX1262 starts successfully with the expected EU868 configuration. |
 | TX command handling | A KISS transmit command was accepted and processed without a firmware error. This confirms command handling only, not RF output or reception. |
-| BLE | BLE starts, stops and advertises as an RNode device. |
+| BLE | Starts, stops and advertises as `RNode <ID>`. Passkey-Entry pairing with a MITM bond verified; NUS notifications and bidirectional KISS (`DETECT`, battery) verified over BLE. |
 | Battery | The fuel gauge reports battery state `3`, charge `100%` while connected to USB. |
 | Persistence | Radio configuration and provisioning survive reboots. |
 
@@ -126,8 +126,10 @@ These items must not be assumed to work just because the board boots:
 - **End-to-end LoRa link:** no second LoRa node was available. Neither actual
   over-the-air transmission nor reception has been confirmed by a receiver. The
   verified TX item above only proves that the command was accepted.
-- **BLE data transport:** pairing, connection stability and KISS data transfer
-  over BLE were not completed.
+- **BLE reconnection and long-duration stability:** automatic reconnection and
+  stability over long runs were not validated. Bursts using
+  write-without-response lose frames; use write-with-response for reliable
+  transport (measured 200/200, ~90-100 ms round-trip).
 - **Display modes:** portrait orientation, recondition mode, automatic display
   blanking and the console/update screens were not validated.
 - **On-device firmware update display:** the RNode display path shown during
@@ -150,18 +152,28 @@ These items must not be assumed to work just because the board boots:
 
 ## Reticulum compatibility
 
-Status: **not yet verified**.
+Status: **interface bring-up verified**, no end-to-end peer traffic yet.
 
+- Tested with Reticulum `1.5.7` using a separate temporary instance, so the user
+  configuration and system `rnsd` were not modified.
+- USB: `RNodeInterface` on the serial port at `869.525 MHz`, bandwidth
+  `125 kHz`, spreading factor `8`, coding rate `5`, TX power `2 dBm`.
+  `rnstatus` reported the interface `Up` at `3.12 kbps`, MTU `508`, noise floor
+  about `-95 dBm` and battery `100%` (charged). On the first initialization RNS
+  logged `Radio state mismatch` and reconnected automatically; the interface was
+  then `Up`.
+- BLE: `port = ble://<address-or-name>` with the `bleak` Python module. The BLE
+  connection opened, the same radio parameters were validated, and the
+  interface was `Up` at `3.12 kbps`, MTU `508`, noise floor about `-97 dBm`,
+  battery `100%`.
+- Not yet tested: end-to-end LoRa traffic with another RNode/Reticulum node (no
+  peer available).
 - Upstream `rnodeconf` does not know the Nesso N1 product/model IDs
   (`0xEC`/`0xEF`). Apply `tools/rnodeconf_nesso.patch` to add detection,
-  configuration and the firmware-update path. The update path has been
-  hardware-tested end-to-end; Reticulum itself has not.
-- The firmware exposes RNode KISS/HDLC over USB serial. The intended integration
-  path is Reticulum's `RNodeInterface` pointed at the Nesso serial port, but no
-  end-to-end test with Reticulum or Sideband has been performed.
-- BLE data transport has not been validated, so Sideband over BLE is not claimed.
-- Do not assume that Reticulum or Sideband will detect the device as an official
-  RNode; manual serial configuration may be required.
+  configuration and the firmware-update path; the update path is
+  hardware-tested.
+- Manual configuration may be required; do not assume the device is detected as
+  an official RNode.
 
 If you test the integration, please open a
 [hardware test report](https://github.com/chinderdelis/rnode-arduino-nesso-n1/issues/new?template=hardware_test_report.yml).
@@ -445,9 +457,12 @@ Qvist. Non è una release di produzione: usarlo con cautela.
 
 Verificato su hardware fisico: avvio ed enumerazione USB, KISS/HDLC su USB,
 provisioning, display in landscape, `KEY1`, inizializzazione SX1262 e comando
-TX (senza prova RF), avvio/stop BLE, batteria e update con `rnodeconf` patchato.
-**Non** verificati: collegamento LoRa end-to-end, Reticulum/Sideband, trasporto
-dati BLE, sleep/power-off, `KEY2`, Grove e display portrait.
+TX (senza prova RF), batteria, update con `rnodeconf` patchato, pairing BLE con
+bond MITM, KISS bidirezionale su BLE (`DETECT` e batteria) e bring-up di
+Reticulum 1.5.7 con `RNodeInterface` sia su USB sia su BLE (3.12 kbps).
+**Non** verificati: collegamento LoRa end-to-end con un peer, riconnessione
+automatica e stabilità BLE su tempi lunghi, sleep/power-off, `KEY2`, Grove e
+display portrait.
 
 Il README documenta due build non identiche: Arduino CLI (core 3.3.11,
 `PartitionScheme=no_ota`) e PlatformIO (usata per le immagini 1.86 pubblicate,

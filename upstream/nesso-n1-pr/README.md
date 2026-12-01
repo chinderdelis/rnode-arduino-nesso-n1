@@ -36,8 +36,10 @@ Excluded (downstream-only):
   `esp32:esp32:arduino_nesso_n1:PartitionScheme=no_ota,UploadSpeed=460800`,
   extra flags `-DBOARD_MODEL=0x43 -DMODEM=0x03`. Application image: 843408
   bytes.
-- Bluedroid path not compile-tested here (only core `3.3.11`, which uses NimBLE
-  for all targets). The NimBLE changes are gated by `CONFIG_NIMBLE_ENABLED`.
+- The legacy Bluedroid code path for other ESP32 boards was not compile-tested
+  here (only core `3.3.11` is installed, which uses NimBLE for all targets).
+  This does not affect the Nesso N1 itself, whose NimBLE BLE path was
+  hardware-tested. The NimBLE changes are gated by `CONFIG_NIMBLE_ENABLED`.
 - Hardware tests of the same firmware sources: boot, USB KISS, provisioning,
   display, battery, BLE pairing and bidirectional KISS (`DETECT` and battery),
   Reticulum over USB and BLE. LoRa end-to-end was not tested (no peer).
