@@ -1,0 +1,275 @@
+From 105c483085beb14447e28907c922df1509b97162 Mon Sep 17 00:00:00 2001
+From: chinderdelis
+Date: Tue, 1 Dec 2026 15:23:16 +0100
+Subject: [PATCH 3/6] Add NimBLE BLE serial support
+
+---
+ BLESerial.cpp |  51 ++++++++++++++++------
+ BLESerial.h   |   4 ++
+ Bluetooth.h   | 117 +++++++++++++++++++++++++++++++-------------------
+ 3 files changed, 114 insertions(+), 58 deletions(-)
+
+diff --git a/BLESerial.cpp b/BLESerial.cpp
+index 2957755..1b4b47b 100644
+--- a/BLESerial.cpp
++++ b/BLESerial.cpp
+@@ -23,16 +23,25 @@
+ uint32_t bt_passkey_callback();
+ void bt_passkey_notify_callback(uint32_t passkey);
+ bool bt_security_request_callback();
+-void bt_authentication_complete_callback(esp_ble_auth_cmpl_t auth_result);
+ bool bt_confirm_pin_callback(uint32_t pin);
+ void bt_connect_callback(BLEServer *server);
+ void bt_disconnect_callback(BLEServer *server);
+ bool bt_client_authenticated();
+ 
++#if defined(CONFIG_BLUEDROID_ENABLED)
++void bt_authentication_complete_callback(esp_ble_auth_cmpl_t auth_result);
++#elif defined(CONFIG_NIMBLE_ENABLED)
++void bt_authentication_complete_callback(ble_gap_conn_desc *desc);
++#endif
++
+ uint32_t BLESerial::onPassKeyRequest() { return bt_passkey_callback(); }
+ void BLESerial::onPassKeyNotify(uint32_t passkey) { bt_passkey_notify_callback(passkey); }
+ bool BLESerial::onSecurityRequest() { return bt_security_request_callback(); }
++#if defined(CONFIG_BLUEDROID_ENABLED)
+ void BLESerial::onAuthenticationComplete(esp_ble_auth_cmpl_t auth_result) { bt_authentication_complete_callback(auth_result); }
++#elif defined(CONFIG_NIMBLE_ENABLED)
++void BLESerial::onAuthenticationComplete(ble_gap_conn_desc *desc) { bt_authentication_complete_callback(desc); }
++#endif
+ void BLESerial::onConnect(BLEServer *server) { bt_connect_callback(server); }
+ void BLESerial::onDisconnect(BLEServer *server) { bt_disconnect_callback(server); ble_server->startAdvertising(); }
+ bool BLESerial::onConfirmPIN(uint32_t pin) { return bt_confirm_pin_callback(pin); };
+@@ -117,7 +126,9 @@ void BLESerial::begin(const char *name) {
+ 
+   ble_server = BLEDevice::createServer();
+   ble_server->setCallbacks(this);
+-  BLEDevice::setEncryptionLevel(ESP_BLE_SEC_ENCRYPT_MITM);
++  #if defined(CONFIG_BLUEDROID_ENABLED)
++    BLEDevice::setEncryptionLevel(ESP_BLE_SEC_ENCRYPT_MITM);
++  #endif
+   BLEDevice::setSecurityCallbacks(this);
+ 
+   SetupSerialService();
+@@ -150,17 +161,31 @@ void BLESerial::onWrite(BLECharacteristic *characteristic) {
+ void BLESerial::SetupSerialService() {
+   SerialService = ble_server->createService(BLE_SERIAL_SERVICE_UUID);
+ 
+-  RxCharacteristic = SerialService->createCharacteristic(BLE_RX_UUID, BLECharacteristic::PROPERTY_WRITE);
+-  RxCharacteristic->setAccessPermissions(ESP_GATT_PERM_WRITE_ENC_MITM);
+-  RxCharacteristic->addDescriptor(new BLE2902());
+-  RxCharacteristic->setWriteProperty(true);
+-  RxCharacteristic->setCallbacks(this);
+-
+-  TxCharacteristic = SerialService->createCharacteristic(BLE_TX_UUID, BLECharacteristic::PROPERTY_NOTIFY);
+-  TxCharacteristic->setAccessPermissions(ESP_GATT_PERM_READ_ENC_MITM);
+-  TxCharacteristic->addDescriptor(new BLE2902());
+-  TxCharacteristic->setNotifyProperty(true);
+-  TxCharacteristic->setReadProperty(true);
++  #if defined(CONFIG_NIMBLE_ENABLED)
++    RxCharacteristic = SerialService->createCharacteristic(BLE_RX_UUID,
++        BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_ENC | BLECharacteristic::PROPERTY_WRITE_AUTHEN);
++    RxCharacteristic->addDescriptor(new BLE2902());
++    RxCharacteristic->setWriteProperty(true);
++    RxCharacteristic->setCallbacks(this);
++
++    TxCharacteristic = SerialService->createCharacteristic(BLE_TX_UUID,
++        BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_READ_ENC | BLECharacteristic::PROPERTY_READ_AUTHEN);
++    TxCharacteristic->addDescriptor(new BLE2902());
++    TxCharacteristic->setNotifyProperty(true);
++    TxCharacteristic->setReadProperty(true);
++  #else
++    RxCharacteristic = SerialService->createCharacteristic(BLE_RX_UUID, BLECharacteristic::PROPERTY_WRITE);
++    RxCharacteristic->setAccessPermissions(ESP_GATT_PERM_WRITE_ENC_MITM);
++    RxCharacteristic->addDescriptor(new BLE2902());
++    RxCharacteristic->setWriteProperty(true);
++    RxCharacteristic->setCallbacks(this);
++
++    TxCharacteristic = SerialService->createCharacteristic(BLE_TX_UUID, BLECharacteristic::PROPERTY_NOTIFY);
++    TxCharacteristic->setAccessPermissions(ESP_GATT_PERM_READ_ENC_MITM);
++    TxCharacteristic->addDescriptor(new BLE2902());
++    TxCharacteristic->setNotifyProperty(true);
++    TxCharacteristic->setReadProperty(true);
++  #endif
+ 
+   SerialService->start();
+ }
+diff --git a/BLESerial.h b/BLESerial.h
+index f845b56..29fb848 100644
+--- a/BLESerial.h
++++ b/BLESerial.h
+@@ -96,7 +96,11 @@ public:
+   uint32_t onPassKeyRequest();
+   void onPassKeyNotify(uint32_t passkey);
+   bool onSecurityRequest();
++  #if defined(CONFIG_BLUEDROID_ENABLED)
+   void onAuthenticationComplete(esp_ble_auth_cmpl_t);
++  #elif defined(CONFIG_NIMBLE_ENABLED)
++  void onAuthenticationComplete(ble_gap_conn_desc *desc);
++  #endif
+   bool onConfirmPIN(uint32_t pin);
+ 
+   bool connected();
+diff --git a/Bluetooth.h b/Bluetooth.h
+index 616c4b6..6699759 100644
+--- a/Bluetooth.h
++++ b/Bluetooth.h
+@@ -25,8 +25,13 @@
+     #include "esp_bt_device.h"
+     BluetoothSerial SerialBT;
+   #elif HAS_BLE == true
+-    #include "esp_bt_main.h"
+-    #include "esp_bt_device.h"
++    #if defined(CONFIG_BLUEDROID_ENABLED)
++      #include "esp_bt_main.h"
++      #include "esp_bt_device.h"
++    #elif defined(CONFIG_NIMBLE_ENABLED)
++      #include "esp_mac.h"
++      #include <host/ble_store.h>
++    #endif
+     #include "BLESerial.h"
+     BLESerial SerialBT;
+   #endif
+@@ -210,11 +215,16 @@ char bt_devname[11];
+ 
+     void bt_debond_all() {
+       // Serial.println("Debonding all");
+-      int dev_num = esp_ble_get_bond_device_num();
+-      esp_ble_bond_dev_t *dev_list = (esp_ble_bond_dev_t *)malloc(sizeof(esp_ble_bond_dev_t) * dev_num);
+-      esp_ble_get_bond_device_list(&dev_num, dev_list);
+-      for (int i = 0; i < dev_num; i++) { esp_ble_remove_bond_device(dev_list[i].bd_addr); }
+-      free(dev_list);
++      #if defined(CONFIG_BLUEDROID_ENABLED)
++        int dev_num = esp_ble_get_bond_device_num();
++        esp_ble_bond_dev_t *dev_list = (esp_ble_bond_dev_t *)malloc(sizeof(esp_ble_bond_dev_t) * dev_num);
++        esp_ble_get_bond_device_list(&dev_num, dev_list);
++        for (int i = 0; i < dev_num; i++) { esp_ble_remove_bond_device(dev_list[i].bd_addr); }
++        free(dev_list);
++      #elif defined(CONFIG_NIMBLE_ENABLED)
++        ble_store_util_delete_all(BLE_STORE_OBJ_TYPE_PEER_SEC, NULL);
++        ble_store_util_delete_all(BLE_STORE_OBJ_TYPE_OUR_SEC, NULL);
++      #endif
+     }
+ 
+     void bt_enable_pairing() {
+@@ -281,8 +291,14 @@ char bt_devname[11];
+         }
+     }
+ 
++    #if defined(CONFIG_BLUEDROID_ENABLED)
+     void bt_authentication_complete_callback(esp_ble_auth_cmpl_t auth_result) {
+       if (auth_result.success == true) {
++    #elif defined(CONFIG_NIMBLE_ENABLED)
++    void bt_authentication_complete_callback(ble_gap_conn_desc *desc) {
++      bool auth_success = (desc != NULL) && desc->sec_state.encrypted && desc->sec_state.authenticated;
++      if (auth_success == true) {
++    #endif
+         // Serial.println("Authentication success");
+         ble_authenticated = true;
+         if (bt_state == BT_STATE_PAIRING) {
+@@ -325,28 +341,30 @@ char bt_devname[11];
+         } else {
+           bt_enabled = false;
+         }
+-        if (btStart()) {
+-          if (esp_bluedroid_init() == ESP_OK) {
+-            if (esp_bluedroid_enable() == ESP_OK) {
+-              const uint8_t* bda_ptr = esp_bt_dev_get_address();
+-              char *data = (char*)malloc(BT_DEV_ADDR_LEN+1);
+-              for (int i = 0; i < BT_DEV_ADDR_LEN; i++) {
+-                  data[i] = bda_ptr[i];
+-              }
+-              data[BT_DEV_ADDR_LEN] = EEPROM.read(eeprom_addr(ADDR_SIGNATURE));
+-              unsigned char *hash = MD5::make_hash(data, BT_DEV_ADDR_LEN);
+-              memcpy(bt_dh, hash, BT_DEV_HASH_LEN);
+-              sprintf(bt_devname, "RNode %02X%02X", bt_dh[14], bt_dh[15]);
+-              free(data);
+-
+-              bt_security_setup();
++        #if defined(CONFIG_BLUEDROID_ENABLED)
++          if (!btStart()) { return false; }
++          if (esp_bluedroid_init() != ESP_OK) { return false; }
++          if (esp_bluedroid_enable() != ESP_OK) { return false; }
++          const uint8_t* bda_ptr = esp_bt_dev_get_address();
++        #elif defined(CONFIG_NIMBLE_ENABLED)
++          uint8_t bda_buf[BT_DEV_ADDR_LEN];
++          esp_read_mac(bda_buf, ESP_MAC_BT);
++          const uint8_t* bda_ptr = bda_buf;
++        #endif
++        char *data = (char*)malloc(BT_DEV_ADDR_LEN+1);
++        for (int i = 0; i < BT_DEV_ADDR_LEN; i++) {
++            data[i] = bda_ptr[i];
++        }
++        data[BT_DEV_ADDR_LEN] = EEPROM.read(eeprom_addr(ADDR_SIGNATURE));
++        unsigned char *hash = MD5::make_hash(data, BT_DEV_ADDR_LEN);
++        memcpy(bt_dh, hash, BT_DEV_HASH_LEN);
++        sprintf(bt_devname, "RNode %02X%02X", bt_dh[14], bt_dh[15]);
++        free(data);
+ 
+-              bt_ready = true;
+-              return true;
++        bt_security_setup();
+ 
+-            } else { return false; }
+-          } else { return false; }
+-        } else { return false; }
++        bt_ready = true;
++        return true;
+       } else { return false; }
+     }
+ 
+@@ -356,24 +374,33 @@ char bt_devname[11];
+       uint32_t passkey = pairing_pin;
+       // Serial.printf("Passkey is %d\n", passkey);
+ 
+-      uint8_t key_size = 16;
+-      uint8_t init_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
+-      uint8_t rsp_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
+-
+-      esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_MITM_BOND;
+-      uint8_t auth_option = ESP_BLE_ONLY_ACCEPT_SPECIFIED_AUTH_ENABLE;
+-      uint8_t oob_support = ESP_BLE_OOB_DISABLE;
+-
+-      esp_ble_io_cap_t iocap = ESP_IO_CAP_OUT;
+-
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_SET_STATIC_PASSKEY, &passkey, sizeof(uint32_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_AUTHEN_REQ_MODE, &auth_req, sizeof(uint8_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_IOCAP_MODE, &iocap, sizeof(uint8_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_MAX_KEY_SIZE, &key_size, sizeof(uint8_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_ONLY_ACCEPT_SPECIFIED_SEC_AUTH, &auth_option, sizeof(uint8_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_OOB_SUPPORT, &oob_support, sizeof(uint8_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_SET_INIT_KEY, &init_key, sizeof(uint8_t));
+-      esp_ble_gap_set_security_param(ESP_BLE_SM_SET_RSP_KEY, &rsp_key, sizeof(uint8_t));
++      #if defined(CONFIG_BLUEDROID_ENABLED)
++        uint8_t key_size = 16;
++        uint8_t init_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
++        uint8_t rsp_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
++
++        esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_MITM_BOND;
++        uint8_t auth_option = ESP_BLE_ONLY_ACCEPT_SPECIFIED_AUTH_ENABLE;
++        uint8_t oob_support = ESP_BLE_OOB_DISABLE;
++
++        esp_ble_io_cap_t iocap = ESP_IO_CAP_OUT;
++
++        esp_ble_gap_set_security_param(ESP_BLE_SM_SET_STATIC_PASSKEY, &passkey, sizeof(uint32_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_AUTHEN_REQ_MODE, &auth_req, sizeof(uint8_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_IOCAP_MODE, &iocap, sizeof(uint8_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_MAX_KEY_SIZE, &key_size, sizeof(uint8_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_ONLY_ACCEPT_SPECIFIED_SEC_AUTH, &auth_option, sizeof(uint8_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_OOB_SUPPORT, &oob_support, sizeof(uint8_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_SET_INIT_KEY, &init_key, sizeof(uint8_t));
++        esp_ble_gap_set_security_param(ESP_BLE_SM_SET_RSP_KEY, &rsp_key, sizeof(uint8_t));
++      #elif defined(CONFIG_NIMBLE_ENABLED)
++        BLESecurity::setAuthenticationMode(true, true, true);
++        BLESecurity::setCapability(ESP_IO_CAP_OUT);
++        BLESecurity::setKeySize(16);
++        BLESecurity::setInitEncryptionKey(ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK);
++        BLESecurity::setRespEncryptionKey(ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK);
++        BLESecurity::setPassKey(true, passkey);
++      #endif
+     }
+ 
+     void update_bt() {
+-- 
+2.43.0
+

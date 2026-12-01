@@ -1,0 +1,124 @@
+From 2c1c90a0e00ee7812095ed6088f13c61abc97f50 Mon Sep 17 00:00:00 2001
+From: chinderdelis
+Date: Tue, 1 Dec 2026 15:23:16 +0100
+Subject: [PATCH 6/6] Integrate Nesso N1 board support
+
+---
+ RNode_Firmware.ino | 16 +++++++++++++---
+ Utilities.h        | 18 ++++++++++++++++--
+ 2 files changed, 29 insertions(+), 5 deletions(-)
+
+diff --git a/RNode_Firmware.ino b/RNode_Firmware.ino
+index 5649206..0b22dd2 100644
+--- a/RNode_Firmware.ino
++++ b/RNode_Firmware.ino
+@@ -56,12 +56,20 @@ char sbuf[128];
+ 
+ #if MCU_VARIANT == MCU_ESP32 || MCU_VARIANT == MCU_NRF52
+   bool packet_ready = false;
++  void update_csma_parameters();
+ #endif
+ 
+ void setup() {
+   #if MCU_VARIANT == MCU_ESP32
+     boot_seq();
+     EEPROM.begin(EEPROM_SIZE);
++
++    #if HAS_RADIO_EXPANDER
++      // Initialise the I2C GPIO expanders that carry the LoRa reset,
++      // antenna switch and LNA enable lines (Arduino Nesso N1)
++      nesso_board_init();
++    #endif
++
+     Serial.setRxBufferSize(CONFIG_UART_BUFFER_SIZE);
+ 
+     #if BOARD_MODEL == BOARD_TDECK
+@@ -129,7 +137,7 @@ void setup() {
+     boot_seq();
+   #endif
+ 
+-  #if BOARD_MODEL != BOARD_RAK4631 && BOARD_MODEL != BOARD_HELTEC_T114 && BOARD_MODEL != BOARD_TECHO && BOARD_MODEL != BOARD_T3S3 && BOARD_MODEL != BOARD_TBEAM_S_V1 && BOARD_MODEL != BOARD_HELTEC32_V4
++  #if BOARD_MODEL != BOARD_RAK4631 && BOARD_MODEL != BOARD_HELTEC_T114 && BOARD_MODEL != BOARD_TECHO && BOARD_MODEL != BOARD_T3S3 && BOARD_MODEL != BOARD_TBEAM_S_V1 && BOARD_MODEL != BOARD_HELTEC32_V4 && BOARD_MODEL != BOARD_NESSO_N1
+     // Some boards need to wait until the hardware UART is set up before booting
+     // the full firmware. In the case of the RAK4631 and Heltec T114, the line below will wait
+     // until a serial connection is actually established with a master. Thus, it
+@@ -145,8 +153,10 @@ void setup() {
+   #endif
+ 
+   #if HAS_NP == false
+-    pinMode(pin_led_rx, OUTPUT);
+-    pinMode(pin_led_tx, OUTPUT);
++    #if BOARD_MODEL != BOARD_NESSO_N1
++      pinMode(pin_led_rx, OUTPUT);
++      pinMode(pin_led_tx, OUTPUT);
++    #endif
+   #endif
+ 
+   #if HAS_TCXO == true
+diff --git a/Utilities.h b/Utilities.h
+index f6fbac2..aa50aaa 100644
+--- a/Utilities.h
++++ b/Utilities.h
+@@ -15,6 +15,10 @@
+ 
+ #include "Config.h"
+ 
++#if HAS_RADIO_EXPANDER
++  #include "NessoN1.h"
++#endif
++
+ #if HAS_EEPROM
+     #include <EEPROM.h>
+ #elif PLATFORM == PLATFORM_NRF52
+@@ -326,7 +330,7 @@ uint8_t boot_vector = 0x00;
+ 		void led_tx_off() { digitalWrite(pin_led_tx, LED_OFF); }
+ 		void led_id_on()  { }
+ 		void led_id_off() { }
+-	#elif BOARD_MODEL == BOARD_HUZZAH32
++  #elif BOARD_MODEL == BOARD_HUZZAH32
+ 		void led_rx_on()  { digitalWrite(pin_led_rx, HIGH); }
+ 		void led_rx_off() {	digitalWrite(pin_led_rx, LOW); }
+ 		void led_tx_on()  { digitalWrite(pin_led_tx, HIGH); }
+@@ -340,6 +344,13 @@ uint8_t boot_vector = 0x00;
+ 		void led_tx_off() { digitalWrite(pin_led_tx, LOW); }
+ 		void led_id_on()  { }
+ 		void led_id_off() { }
++	#elif BOARD_MODEL == BOARD_NESSO_N1
++		void led_rx_on()  { nesso_led(true); }
++		void led_rx_off() { nesso_led(false); }
++		void led_tx_on()  { nesso_led(true); }
++		void led_tx_off() { nesso_led(false); }
++		void led_id_on()  { nesso_led(true); }
++		void led_id_off() { nesso_led(false); }
+ 	#endif
+ #elif MCU_VARIANT == MCU_NRF52
+     #if HAS_NP == true
+@@ -1405,6 +1416,7 @@ void setTXPower() {
+ 
+ 		if (model == MODEL_FE) LoRa->setTxPower(mapped_lora_txp, PA_OUTPUT_PA_BOOST_PIN);
+ 		if (model == MODEL_FF) LoRa->setTxPower(mapped_lora_txp, PA_OUTPUT_RFO_PIN);
++		if (model == MODEL_EF || model == MODEL_F1) LoRa->setTxPower(mapped_lora_txp, PA_OUTPUT_PA_BOOST_PIN);
+ 	}
+ }
+ 
+@@ -1617,7 +1629,7 @@ bool eeprom_product_valid() {
+ 	#if PLATFORM == PLATFORM_AVR
+ 	if (rval == PRODUCT_RNODE || rval == PRODUCT_HMBRW) {
+ 	#elif PLATFORM == PLATFORM_ESP32
+-	if (rval == PRODUCT_RNODE || rval == BOARD_RNODE_NG_20 || rval == BOARD_RNODE_NG_21 || rval == PRODUCT_HMBRW || rval == PRODUCT_TBEAM || rval == PRODUCT_T32_10 || rval == PRODUCT_T32_20 || rval == PRODUCT_T32_21 || rval == PRODUCT_H32_V2 || rval == PRODUCT_H32_V3 || rval == PRODUCT_H32_V4 || rval == PRODUCT_TDECK_V1 || rval == PRODUCT_TBEAM_S_V1  || rval == PRODUCT_XIAO_S3) {
++	if (rval == PRODUCT_RNODE || rval == BOARD_RNODE_NG_20 || rval == BOARD_RNODE_NG_21 || rval == PRODUCT_HMBRW || rval == PRODUCT_TBEAM || rval == PRODUCT_T32_10 || rval == PRODUCT_T32_20 || rval == PRODUCT_T32_21 || rval == PRODUCT_H32_V2 || rval == PRODUCT_H32_V3 || rval == PRODUCT_H32_V4 || rval == PRODUCT_TDECK_V1 || rval == PRODUCT_TBEAM_S_V1  || rval == PRODUCT_XIAO_S3 || rval == PRODUCT_NESSO_N1) {
+ 	#elif PLATFORM == PLATFORM_NRF52
+ 	if (rval == PRODUCT_RAK4631 || rval == PRODUCT_HELTEC_T114 || rval == PRODUCT_TECHO || rval == PRODUCT_HMBRW) {
+ 	#else
+@@ -1655,6 +1667,8 @@ bool eeprom_model_valid() {
+ 	if (model == MODEL_DB || model == MODEL_DC) {
+ 	#elif BOARD_MODEL == BOARD_XIAO_S3
+ 	if (model == MODEL_DD || model == MODEL_DE) {
++	#elif BOARD_MODEL == BOARD_NESSO_N1
++	if (model == MODEL_EF || model == MODEL_F1) {
+ 	#elif BOARD_MODEL == BOARD_LORA32_V1_0
+ 	if (model == MODEL_BA || model == MODEL_BB) {
+ 	#elif BOARD_MODEL == BOARD_LORA32_V2_0
+-- 
+2.43.0
+
