@@ -21,6 +21,9 @@ RNode Firmware by Mark Qvist and is distributed under the same
 **GPL-3.0-or-later** license. All original copyrights remain with their
 respective authors.
 
+Upstream integration notes, including the firmware identity, flash layout and
+test coverage, are collected in [`docs/UPSTREAM_NESSO.md`](docs/UPSTREAM_NESSO.md).
+
 **Current status:** the board boots, provisions, renders the RNode UI and accepts
 TX commands, but end-to-end LoRa communication is not yet demonstrated. Treat it
 as an experimental port, not a working Reticulum modem.
