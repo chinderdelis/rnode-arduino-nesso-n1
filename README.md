@@ -24,6 +24,14 @@ respective authors.
 Upstream integration notes, including the firmware identity, flash layout and
 test coverage, are collected in [`docs/UPSTREAM_NESSO.md`](docs/UPSTREAM_NESSO.md).
 
+A browser-based updater is available at
+[nesso-rnode-flasher.pages.dev](https://nesso-rnode-flasher.pages.dev). It is a
+community fork of [liamcottle/rnode-flasher](https://github.com/liamcottle/rnode-flasher)
+that writes only the RNode application partition at `0x10000`. It requires an
+already-provisioned Nesso N1 running RNode; first-time installation from another
+firmware still needs the factory image and provisioning step below. Source:
+[chinderdelis/rnode-arduino-nesso-web-flasher](https://github.com/chinderdelis/rnode-arduino-nesso-web-flasher).
+
 **Current status:** the board boots, provisions, renders the RNode UI and accepts
 TX commands, but end-to-end LoRa communication is not yet demonstrated. Treat it
 as an experimental port, not a working Reticulum modem.
@@ -103,6 +111,7 @@ The following items were checked on a physical Nesso N1 running this build:
 | USB serial | RNode KISS/HDLC communication works for configuration and status commands. A 500-frame `DETECT` burst returned 500/500 responses (~4.5k responses/s). |
 | Provisioning | EEPROM info block, configuration, lock byte and firmware hash are written and verified. |
 | Firmware update | Patched `rnodeconf --update` downloaded, flashed and reconnected successfully; provisioning and firmware hash were preserved. Tested with the default latest release and with an explicit `--fw-url`. |
+| Web flasher | Chrome 158 Web Serial update at `0x10000` verified with a distinct test image, then restored with the bundled `1.86` image. |
 | Display | Full RNode UI is rendered correctly in landscape on the 240x135 panel. |
 | Button | `KEY1` blanks and unblanks the display; `CMD_DISP_INT` also unblanks it. |
 | Radio initialization | SX1262 starts successfully with the expected EU868 configuration. |
@@ -299,6 +308,20 @@ the differences above are build configuration, not a different core.
 The repository includes ready-to-flash images in
 [`firmware/nesso_n1/`](./firmware/nesso_n1/).
 
+### Web flasher (application update only)
+
+Open [nesso-rnode-flasher.pages.dev](https://nesso-rnode-flasher.pages.dev) in
+Chrome or Edge, select `Arduino Nesso N1`, leave the file input empty to use the
+bundled `1.86` image, click `Flash Now` and choose the serial port. The flasher
+writes only `0x10000` and leaves the bootloader, partition table and
+provisioning intact.
+
+This path is for a device that already runs RNode and is provisioned. To convert
+a device from another firmware, use the full factory image below and then
+provision it. The flasher is a community fork of
+[liamcottle/rnode-flasher](https://github.com/liamcottle/rnode-flasher); source
+is [chinderdelis/rnode-arduino-nesso-web-flasher](https://github.com/chinderdelis/rnode-arduino-nesso-web-flasher).
+
 ### Recommended: full factory image
 
 This writes the bootloader, partition table, OTA selector and application:
@@ -470,6 +493,12 @@ display portrait.
 Il README documenta due build non identiche: Arduino CLI (core 3.3.11,
 `PartitionScheme=no_ota`) e PlatformIO (usata per le immagini 1.86 pubblicate,
 layout OTA). I binari pronti sono in `firmware/nesso_n1/`.
+
+Aggiornamento da browser: <https://nesso-rnode-flasher.pages.dev>, fork di
+`liamcottle/rnode-flasher` con sorgente in
+`chinderdelis/rnode-arduino-nesso-web-flasher`. Scrive solo l'app a `0x10000`:
+il device deve già eseguire RNode ed essere provisionato. Per la prima
+installazione usare l'immagine factory e il provisioning descritti sopra.
 
 Licenza `GPL-3.0-or-later`. Copyright del port: chinderdelis; firmware
 originale: Mark Qvist / unsigned.io.
