@@ -56,7 +56,8 @@ as an experimental port, not a working Reticulum modem.
 
 | Field | Value | Meaning |
 |-------|-------|---------|
-| RNode firmware | `1.86` (`0x0156`, hexadecimal) | Firmware/protocol version reported by the firmware. |
+| Release | `1.86.1` | Downstream release: RNode firmware `1.86` plus fixes to this port. |
+| RNode firmware | `1.86` (`0x0156`, hexadecimal) | Firmware/protocol version reported by the firmware. It cannot report a third number, so `1.86` and `1.86.1` are told apart by firmware hash. |
 | Compile-time board ID | `0x43` (`BOARD_MODEL`) | Selects the Nesso pin/peripheral map at build time. It is **not** the EEPROM product or model value. |
 | EEPROM product ID | `0xEC` (`PRODUCT_NESSO_N1`) | Identifies the Nesso N1 product family in the provisioning info block. |
 | EEPROM model ID | `0xEF` (`MODEL_EF`) | 868/915 MHz SX1262 variant; the 433 MHz variant is `0xF1`. |
@@ -67,20 +68,19 @@ as an experimental port, not a working Reticulum modem.
 
 | Metric | Value | Meaning |
 |--------|-------|---------|
-| RAM usage | `120152 / 327680` bytes (`36.7%`) | Static RAM reported by the PlatformIO build used for the published `1.86` images. |
-| Flash usage | `930566 / 1310720` bytes (`71.0%`) | Program storage reported by the PlatformIO build inside its OTA application partition (`0x140000` bytes). |
-| Application image | `978128` bytes | Size of the published `firmware.bin`. It includes the ESP32 image/segment headers, alignment padding and the 32-byte appended digest. |
-| Factory image | `1043664` bytes | Merged image: bootloader + partition table + OTA selector + application. |
+| RAM usage | `120616 / 327680` bytes (`36.8%`) | Static RAM reported by the PlatformIO build used for the `1.86.1` images. |
+| Flash usage | `934170 / 1310720` bytes (`71.3%`) | Program storage reported by the PlatformIO build inside its OTA application partition (`0x140000` bytes). |
+| Application image | `981840` bytes | Size of the published `firmware.bin`. It includes the ESP32 image/segment headers, alignment padding and the 32-byte appended digest. |
+| Factory image | `1047376` bytes | Merged image: bootloader + partition table + OTA selector + application. |
 
 The flash figure and the `.bin` file size are different measurements. Use the
 percentage for partition headroom and the file size for storage or transfer.
 
-The published `1.86` images were built with PlatformIO and use the OTA layout
+The published images were built with PlatformIO and use the OTA layout
 (two `0x140000`-byte app slots). The Arduino CLI build described below uses
 `PartitionScheme=no_ota` (one `0x200000`-byte app slot); it reports
-`114708 / 327680` bytes RAM (`35%`), `843302 / 2097152` bytes flash (`40%`) and
-a `843408`-byte application image. It is a different, independently verified
-build and is not byte-identical to the published images. Part of the size
+`114724 / 327680` bytes RAM (`35%`), `843538 / 2097152` bytes flash (`40%`) and
+a `843648`-byte application image. It is a different build and is not byte-identical to the published images. Part of the size
 difference is the HAL log level: the PlatformIO build keeps error-level HAL
 log strings, while the Arduino CLI build compiles them out (see Build).
 
@@ -88,22 +88,25 @@ log strings, while the Arduino CLI build compiles them out (see Build).
 
 | Hash | Value | What it covers |
 |------|-------|----------------|
-| Application file SHA-256 | `d952dc9a19f38227f9ea64acaf822d9c9b1960c0835f949a25ec4bd99c420589` | The whole `firmware.bin`, including the final 32 bytes. This is what `SHA256SUMS` verifies. |
-| Embedded firmware hash | `127d0a5026b57f2913bbec5a975646f5036788058a04244e17a152c89aa13dfb` | The application image **excluding** the final 32 bytes. Those last 32 bytes contain this digest and it is the value used as the RNode firmware-hash target. |
+| Application file SHA-256 | `e71e95ae511aec561128013a0add22b7fddc8da02d522d252f8e280bb331677f` | The whole `firmware.bin`, including the final 32 bytes. This is what `SHA256SUMS` verifies. |
+| Embedded firmware hash | `2d9f8e31d926a7ff96cf31e733e4e215f3d033ab16c1b7acfccb15da9938600d` | The application image **excluding** the final 32 bytes. Those last 32 bytes contain this digest and it is the value used as the RNode firmware-hash target. |
 
 The two values differ by design: one hashes the file including the appended
 digest, the other is that appended digest itself.
 
 Prebuilt binaries, flashing instructions and checksums are in
 [`firmware/nesso_n1/`](./firmware/nesso_n1/), and attached to the
-[`nesso-n1-fw-1.86` release](https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/tag/nesso-n1-fw-1.86).
+[`nesso-n1-fw-1.86.1` release](https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/tag/nesso-n1-fw-1.86.1).
+The previous [`nesso-n1-fw-1.86` release](https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/tag/nesso-n1-fw-1.86)
+does not contain the fixes listed under "Changes in 1.86.1".
 
-The older `nesso-n1-fw-1.56` tag is a legacy misnamed tag for the same
-firmware; `0x0156` is hexadecimal for version 1.86.
+The older `nesso-n1-fw-1.56` tag is a legacy misnamed tag for the `1.86`
+binaries; `0x0156` is hexadecimal for version 1.86.
 
 ## Verified on physical hardware
 
-The following items were checked on a physical Nesso N1 running this build:
+The following items were checked on a physical Nesso N1 running the `1.86`
+images. The subset repeated with `1.86.1` is listed under "Changes in 1.86.1":
 
 | Area | Result |
 |------|--------|
@@ -162,14 +165,11 @@ These items must not be assumed to work just because the board boots:
   reproduction attempt would repeat USB/RTS resets and capture the serial log;
   behavior under battery-only power or other reset sources is unknown.
 
-## Known issues in the published 1.86 images
+## Changes in 1.86.1
 
-These problems were found by source review. The fixes are in the source code but
-**not** in the published `1.86` binaries. A PlatformIO build of the corrected
-source was flashed on a physical Nesso N1: boot, provisioning, USB KISS, BLE
-advertising and five low-power transmissions completed without errors. No LoRa
-packet was received during that test and the battery was at 100%, so the receive
-and charging-state fixes are **not yet confirmed** on hardware.
+`1.86.1` contains fixes to this port on top of RNode firmware `1.86`. The `1.86`
+images are affected by these problems, which were found by source review and not
+reproduced on hardware:
 
 - **Possible hang while receiving:** the radio interrupt accessed the SPI bus it
   shares with the display. A packet arriving during a display refresh could hang
@@ -179,6 +179,12 @@ and charging-state fixes are **not yet confirmed** on hardware.
   power-off line.
 - **Charging state:** on external power, a charging battery could be reported as
   fully charged.
+
+The `1.86.1` image was tested on a physical Nesso N1: boot, provisioning, USB
+KISS (389/389 `DETECT` replies in 60 s, no reboot), display buffer readout, BLE
+advertising and two transmissions at 2 dBm without modem errors. No LoRa packet
+was received and the battery was at 100%, so the receive and charging-state fixes
+are **not yet confirmed** on hardware.
 
 ## Reticulum compatibility
 
@@ -230,7 +236,7 @@ The Nesso N1 display path is intentionally different from the small OLED boards:
 
 Two build paths are supported. The Arduino CLI path is the one verified with
 the ESP32 core version currently used for testing; the PlatformIO path is the
-one that produced the published `1.86` images. They use different partition
+one that produced the published images. They use different partition
 layouts, so do not expect byte-identical output.
 
 ### Arduino CLI (verified build)
@@ -278,7 +284,7 @@ write them manually.
 
 ### PlatformIO (published images)
 
-The published `1.86` firmware assets were produced with
+The published firmware assets were produced with
 [PlatformIO](https://platformio.org/). Run this path from the root of this
 repository, which contains `platformio.ini`,
 `boards/arduino_nesso_n1.json` and `variants/arduino_nesso_n1/`:
@@ -317,14 +323,16 @@ The two paths do not produce the same binary. The main differences are:
   `0x200000`-byte app slot). PlatformIO uses the board's Arduino `default` 4 MB
   layout (two `0x140000`-byte app slots), which is what the published images
   contain.
-- **Library resolution.** `platformio.ini` resolves `Crypto` and the Adafruit
-  ST7735/ST7789 library from ranged dependencies and does not pin the
+- **Library resolution.** `platformio.ini` pins Adafruit GFX to `1.13.0`,
+  resolves `Crypto` and the Adafruit ST7735/ST7789 library from ranged
+  dependencies and does not pin the
   `espressif32` platform version. The Arduino CLI path installs whatever
   versions are current at prep time. Neither path is fully reproducible on its
   own.
 
-The bootloader is identical in both cases because both use ESP32 core `3.3.11`;
-the differences above are build configuration, not a different core.
+Both paths use ESP32 core `3.3.11`; the differences above are build
+configuration. The bootloader also embeds the build date of the core package
+used, so its bytes can differ between builds.
 
 ## Flash prebuilt binaries
 
@@ -335,9 +343,13 @@ The repository includes ready-to-flash images in
 
 Open [nesso-rnode-flasher.pages.dev](https://nesso-rnode-flasher.pages.dev) in
 Chrome or Edge, select `Arduino Nesso N1`, leave the file input empty to use the
-bundled `1.86` image, click `Flash Now` and choose the serial port. The flasher
+bundled image, click `Flash Now` and choose the serial port. The flasher
 writes only `0x10000` and leaves the bootloader, partition table and
 provisioning intact.
+
+The flasher may bundle an older image than the latest release. To flash `1.86.1`
+explicitly, select `rnode_firmware_nesso_n1.zip` from that release in the file
+input.
 
 This path is for a device that already runs RNode and is provisioned. To convert
 a device from another firmware, use the full factory image below and then
@@ -409,10 +421,13 @@ rnodeconf /dev/ttyACM0 --update \
   --fw-url https://github.com/chinderdelis/rnode-arduino-nesso-n1/releases/
 ```
 
-This update path was tested on a physical Nesso N1 with `rnodeconf` 2.5.0 and
+With the `1.86` release, this update path was tested on a physical Nesso N1 with `rnodeconf` 2.5.0 and
 `esptool` 4.7.0, both with the default latest release and with the explicit
 `--fw-url` above. The update preserved provisioning and the firmware-hash
-target. The device is unsigned, so `rnodeconf` still prints its
+target. It has not been repeated with `1.86.1`. `--fw-version 1.86.1` is rejected
+because `rnodeconf` only accepts a decimal number there; omit it to get the latest
+release. Because the device reports `1.86`, `--update` never considers it up to
+date with `1.86.1` and reflashes each time. The device is unsigned, so `rnodeconf` still prints its
 “Device signature validation failed” warning; that is expected for a local
 build without a signing key.
 
@@ -517,14 +532,14 @@ display portrait.
 
 Il README documenta due build non identiche: Arduino CLI (core 3.3.11,
 `PartitionScheme=no_ota`, da compilare nel fork `chinderdelis/RNode_Firmware`,
-branch `nesso-n1`) e PlatformIO (usata per le immagini 1.86 pubblicate,
+branch `nesso-n1`) e PlatformIO (usata per le immagini pubblicate,
 layout OTA). I binari pronti sono in `firmware/nesso_n1/`.
 
-Problemi noti delle immagini 1.86 pubblicate: possibile blocco in ricezione,
-uscite attivate per errore dopo un errore I2C e stato di carica errato. Le
-correzioni sono nel sorgente ma non nei binari pubblicati. Il firmware corretto è
-stato avviato su un Nesso N1 fisico; le correzioni di ricezione e stato di carica
-non sono ancora confermate su hardware.
+La release `1.86.1` aggiunge al firmware RNode `1.86` tre correzioni del port:
+possibile blocco in ricezione, uscite attivate per errore dopo un errore I2C e
+stato di carica errato. L'immagine è stata avviata su un Nesso N1 fisico; le
+correzioni di ricezione e stato di carica non sono ancora confermate su hardware.
+Il device continua a riportare la versione `1.86`.
 
 Aggiornamento da browser: <https://nesso-rnode-flasher.pages.dev>, fork di
 `liamcottle/rnode-flasher` con sorgente in

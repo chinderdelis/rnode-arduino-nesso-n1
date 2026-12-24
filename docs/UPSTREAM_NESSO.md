@@ -38,7 +38,7 @@ The upstream `markqvist/RNode_Firmware` repository is a read-only public mirror
 
 | Field | Value | Meaning |
 |-------|-------|---------|
-| RNode firmware version | `1.86` (`0x0156`) | Protocol/firmware version reported by the firmware. |
+| RNode firmware version | `1.86` (`0x0156`) | Protocol/firmware version reported by the firmware, also by the downstream release `1.86.1`. |
 | Compile-time board ID | `0x43` (`BOARD_MODEL`) | Selects the Nesso pin/peripheral map. Not the EEPROM product/model. |
 | EEPROM product ID | `0xEC` (`PRODUCT_NESSO_N1`) | Identifies the Nesso N1 product family. |
 | EEPROM model ID | `0xEF` | 868/915 MHz SX1262 variant. |
@@ -65,18 +65,18 @@ Tool parameters: chip `esp32c6`, flash size `16MB`, flash mode `qio`.
 
 The Arduino CLI build uses `PartitionScheme=no_ota` (one `0x200000`-byte
 application slot) and produces a different, non-byte-identical image. The
-published `1.86` assets were produced by the PlatformIO build.
+published assets were produced by the PlatformIO build.
 
 ## Published assets
 
-Release `nesso-n1-fw-1.86` on `chinderdelis/rnode-arduino-nesso-n1`:
+Release `nesso-n1-fw-1.86.1` on `chinderdelis/rnode-arduino-nesso-n1`:
 
-- `firmware.bin` (978128 bytes, SHA-256 `d952dc9a19f38227f9ea64acaf822d9c9b1960c0835f949a25ec4bd99c420589`)
-- `firmware.factory.bin` (1043664 bytes)
+- `firmware.bin` (981840 bytes, SHA-256 `e71e95ae511aec561128013a0add22b7fddc8da02d522d252f8e280bb331677f`)
+- `firmware.factory.bin` (1047376 bytes)
 - `bootloader.bin`
 - `partitions.bin`
 - `boot_app0.bin`
-- `rnode_firmware_nesso_n1.zip` (SHA-256 `7666de1e118ed34cc9a19b351c92b773a9a0b4aef3cd647296015acc96f1fe91`)
+- `rnode_firmware_nesso_n1.zip` (SHA-256 `07eb8640352b3b921bdb0525f3cae9ebbdcdb3ff72c53207588e8b965e82f959`)
 - `release.json`, `SHA256SUMS`, `README.md`, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`
 - `rnodeconf_nesso.patch`
 
@@ -92,7 +92,7 @@ Two build paths exist:
   `make prep-esp32-nesso`, `make firmware-nesso_n1`, `make upload-nesso_n1`,
   `make release-nesso_n1`. FQBN:
   `esp32:esp32:arduino_nesso_n1:PartitionScheme=no_ota,UploadSpeed=460800`.
-- **PlatformIO** (used for the published `1.86` images):
+- **PlatformIO** (used for the published images):
   `pio run -e nesso_n1` with `platform = espressif32`.
 
 The two builds differ in HAL log level and partition layout, so they are not
