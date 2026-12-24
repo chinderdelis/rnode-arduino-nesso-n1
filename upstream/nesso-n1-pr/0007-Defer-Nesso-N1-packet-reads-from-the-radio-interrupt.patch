@@ -1,0 +1,100 @@
+From 853ffa26bb9e65650d80f9e0f26560b737df2976 Mon Sep 17 00:00:00 2001
+From: chinderdelis
+Date: Thu, 24 Dec 2026 06:24:12 +0100
+Subject: [PATCH 7/9] Defer Nesso N1 packet reads from the radio interrupt
+
+---
+ RNode_Firmware.ino |  4 ++++
+ sx126x.cpp         | 24 +++++++++++++++++++++++-
+ sx126x.h           |  4 ++++
+ 3 files changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/RNode_Firmware.ino b/RNode_Firmware.ino
+index 0b22dd2..29ce6f0 100644
+--- a/RNode_Firmware.ino
++++ b/RNode_Firmware.ino
+@@ -1665,6 +1665,10 @@ void work_while_waiting() { loop(); }
+ 
+ void loop() {
+   if (radio_online) {
++    #if BOARD_MODEL == BOARD_NESSO_N1
++      LoRa->handlePendingReceive();
++    #endif
++
+     #if MCU_VARIANT == MCU_ESP32
+       modem_packet_t *modem_packet = NULL;
+       if(modem_packet_queue && xQueueReceive(modem_packet_queue, &modem_packet, 0) == pdTRUE && modem_packet) {
+diff --git a/sx126x.cpp b/sx126x.cpp
+index c022fe1..947dfed 100644
+--- a/sx126x.cpp
++++ b/sx126x.cpp
+@@ -101,6 +101,7 @@
+ #elif BOARD_MODEL == BOARD_NESSO_N1
+   extern SPIClass nessoSPI;
+   #define SPI nessoSPI
++  static volatile bool nesso_rx_pending = false;
+ #endif
+ 
+ #if HAS_LORA_PA
+@@ -455,6 +456,8 @@ void sx126x::end() {
+   // display fault on its next access, so keep the shared bus alive.
+   #if BOARD_MODEL != BOARD_NESSO_N1
+     SPI.end();
++  #else
++    nesso_rx_pending = false;
+   #endif
+   _preinit_done = false;
+ }
+@@ -473,6 +476,12 @@ int sx126x::beginPacket(int implicitHeader) {
+   #endif
+ 
+   standby();
++  #if BOARD_MODEL == BOARD_NESSO_N1
++    // Collect a packet that completed just before leaving receive mode,
++    // since the transmit data will overwrite the modem buffer.
++    waitOnBusy();
++    handlePendingReceive();
++  #endif
+   if (implicitHeader) { implicitHeaderMode(); }
+   else { explicitHeaderMode(); }
+ 
+@@ -910,7 +919,20 @@ void ISR_VECT sx126x::handleDio0Rise() {
+   }
+ }
+ 
+-void ISR_VECT sx126x::onDio0Rise() { sx126x_modem.handleDio0Rise(); }
++#if BOARD_MODEL == BOARD_NESSO_N1
++  // The display shares the SPI bus with the modem. The interrupt can fire while
++  // a display transfer holds the bus lock, and waiting for that lock inside the
++  // ISR would hang the MCU. Only flag the event here and read it from the main loop.
++  void ISR_VECT sx126x::onDio0Rise() { nesso_rx_pending = true; }
++
++  void sx126x::handlePendingReceive() {
++    if (!nesso_rx_pending) { return; }
++    nesso_rx_pending = false;
++    handleDio0Rise();
++  }
++#else
++  void ISR_VECT sx126x::onDio0Rise() { sx126x_modem.handleDio0Rise(); }
++#endif
+ void sx126x::setSPIFrequency(uint32_t frequency) { _spiSettings = SPISettings(frequency, MSBFIRST, SPI_MODE0); }
+ void sx126x::enableCrc() { _crcMode = 1; setPacketParams(_preambleLength, _implicitHeaderMode, _payloadLength, _crcMode); }
+ void sx126x::disableCrc() { _crcMode = 0; setPacketParams(_preambleLength, _implicitHeaderMode, _payloadLength, _crcMode); }
+diff --git a/sx126x.h b/sx126x.h
+index 068a1bb..e4f7821 100644
+--- a/sx126x.h
++++ b/sx126x.h
+@@ -53,6 +53,10 @@ public:
+ 
+   void onReceive(void(*callback)(int));
+ 
++  #if BOARD_MODEL == BOARD_NESSO_N1
++    void handlePendingReceive();
++  #endif
++
+   void receive(int size = 0);
+   void standby();
+   void sleep();
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
 From ae734557b5d6ed2ebb8525a5db5bd33e622edb85 Mon Sep 17 00:00:00 2001
 From: chinderdelis
 Date: Tue, 1 Dec 2026 15:23:16 +0100
-Subject: [PATCH 4/6] Add Nesso N1 display, input and power support
+Subject: [PATCH 4/9] Add Nesso N1 display, input and power support
 
 ---
  Display.h | 200 ++++++++++++++++++++++++++++++++++++++++++++++++++----

@@ -1,7 +1,7 @@
 From 105c483085beb14447e28907c922df1509b97162 Mon Sep 17 00:00:00 2001
 From: chinderdelis
 Date: Tue, 1 Dec 2026 15:23:16 +0100
-Subject: [PATCH 3/6] Add NimBLE BLE serial support
+Subject: [PATCH 3/9] Add NimBLE BLE serial support
 
 ---
  BLESerial.cpp |  51 ++++++++++++++++------

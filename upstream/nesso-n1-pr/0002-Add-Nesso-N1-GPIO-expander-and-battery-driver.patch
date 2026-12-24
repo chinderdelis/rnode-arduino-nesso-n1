@@ -1,7 +1,7 @@
 From 3b9fbbfad0ff6a71ee151c32e97ed79fda7e19b2 Mon Sep 17 00:00:00 2001
 From: chinderdelis
 Date: Tue, 1 Dec 2026 15:23:16 +0100
-Subject: [PATCH 2/6] Add Nesso N1 GPIO expander and battery driver
+Subject: [PATCH 2/9] Add Nesso N1 GPIO expander and battery driver
 
 ---
  NessoN1.cpp | 224 ++++++++++++++++++++++++++++++++++++++++++++++++++++
