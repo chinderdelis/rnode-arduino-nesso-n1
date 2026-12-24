@@ -343,10 +343,16 @@ void measure_battery() {
       if (battery_percent < 0.0) battery_percent = 0.0;
 
       if (external_power) {
-        if (battery_percent >= 99.5 || nesso_battery_current() >= 0) {
+        // BQ27220 Current() is positive while charging, negative while discharging
+        if (battery_percent >= 99.5) {
           battery_state = BATTERY_STATE_CHARGED;
-        } else {
+        } else if (current > 0) {
           battery_state = BATTERY_STATE_CHARGING;
+        } else if (current < 0) {
+          battery_state = BATTERY_STATE_DISCHARGING;
+        } else {
+          // No current on external power: charging has terminated
+          battery_state = BATTERY_STATE_CHARGED;
         }
       } else {
         battery_state = BATTERY_STATE_DISCHARGING;
