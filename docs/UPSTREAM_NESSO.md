@@ -87,7 +87,8 @@ repository.
 
 Two build paths exist:
 
-- **Arduino CLI** (verified with ESP32 core `3.3.11`):
+- **Arduino CLI** (verified with ESP32 core `3.3.11`; the targets exist only in
+  the source fork, branch `nesso-n1`):
   `make prep-esp32-nesso`, `make firmware-nesso_n1`, `make upload-nesso_n1`,
   `make release-nesso_n1`. FQBN:
   `esp32:esp32:arduino_nesso_n1:PartitionScheme=no_ota,UploadSpeed=460800`.

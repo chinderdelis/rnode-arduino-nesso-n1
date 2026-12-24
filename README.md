@@ -162,6 +162,24 @@ These items must not be assumed to work just because the board boots:
   reproduction attempt would repeat USB/RTS resets and capture the serial log;
   behavior under battery-only power or other reset sources is unknown.
 
+## Known issues in the published 1.86 images
+
+These problems were found by source review. The fixes are in the source code but
+**not** in the published `1.86` binaries. A PlatformIO build of the corrected
+source was flashed on a physical Nesso N1: boot, provisioning, USB KISS, BLE
+advertising and five low-power transmissions completed without errors. No LoRa
+packet was received during that test and the battery was at 100%, so the receive
+and charging-state fixes are **not yet confirmed** on hardware.
+
+- **Possible hang while receiving:** the radio interrupt accessed the SPI bus it
+  shares with the display. A packet arriving during a display refresh could hang
+  the device. A related path could access I2C with interrupts disabled.
+- **Unintended outputs after an I2C error:** a failed read from a GPIO expander
+  could be written back as `0xFF`, switching on unrelated outputs, including the
+  power-off line.
+- **Charging state:** on external power, a charging battery could be reported as
+  fully charged.
+
 ## Reticulum compatibility
 
 Status: **interface bring-up verified**, no end-to-end peer traffic yet.
@@ -218,9 +236,13 @@ layouts, so do not expect byte-identical output.
 ### Arduino CLI (verified build)
 
 The Arduino CLI build uses ESP32 core `3.3.11`, which ships the built-in
-`esp32:esp32:arduino_nesso_n1` board definition. From the repository root:
+`esp32:esp32:arduino_nesso_n1` board definition. The `make` targets below exist
+only in the source fork, on branch `nesso-n1`; the `Makefile` in this repository
+does not contain them. Clone the fork and build from its root:
 
 ```bash
+git clone -b nesso-n1 https://github.com/chinderdelis/RNode_Firmware.git
+cd RNode_Firmware
 make prep-esp32-nesso
 make firmware-nesso_n1
 make upload-nesso_n1
@@ -257,7 +279,8 @@ write them manually.
 ### PlatformIO (published images)
 
 The published `1.86` firmware assets were produced with
-[PlatformIO](https://platformio.org/) from the checked-in `platformio.ini`,
+[PlatformIO](https://platformio.org/). Run this path from the root of this
+repository, which contains `platformio.ini`,
 `boards/arduino_nesso_n1.json` and `variants/arduino_nesso_n1/`:
 
 ```bash
@@ -411,7 +434,9 @@ firmware hashes the running application image and compares it with this target; 
 mismatch makes the firmware report an invalid image. Re-run the helper whenever
 the application image changes. On an already-provisioned Nesso the helper keeps
 the existing info block and only updates the firmware-hash target; `--force`
-erases and rewrites the whole EEPROM.
+erases the EEPROM and rewrites the info block and the default radio
+configuration, so any customized settings are lost. Without `--yes` the helper
+asks for confirmation before erasing or writing.
 
 Check the result with:
 
@@ -491,8 +516,15 @@ automatica e stabilità BLE su tempi lunghi, sleep/power-off, `KEY2`, Grove e
 display portrait.
 
 Il README documenta due build non identiche: Arduino CLI (core 3.3.11,
-`PartitionScheme=no_ota`) e PlatformIO (usata per le immagini 1.86 pubblicate,
+`PartitionScheme=no_ota`, da compilare nel fork `chinderdelis/RNode_Firmware`,
+branch `nesso-n1`) e PlatformIO (usata per le immagini 1.86 pubblicate,
 layout OTA). I binari pronti sono in `firmware/nesso_n1/`.
+
+Problemi noti delle immagini 1.86 pubblicate: possibile blocco in ricezione,
+uscite attivate per errore dopo un errore I2C e stato di carica errato. Le
+correzioni sono nel sorgente ma non nei binari pubblicati. Il firmware corretto è
+stato avviato su un Nesso N1 fisico; le correzioni di ricezione e stato di carica
+non sono ancora confermate su hardware.
 
 Aggiornamento da browser: <https://nesso-rnode-flasher.pages.dev>, fork di
 `liamcottle/rnode-flasher` con sorgente in
