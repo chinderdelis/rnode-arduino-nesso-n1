@@ -256,6 +256,26 @@ class Device:
         self.send(CMD_ROM_WRITE, bytes([addr, value]))
         self.pump(0.10)
 
+    def erase_rom(self, timeout=60):
+        """Erase the EEPROM and return its content after the device restarts.
+
+        The firmware blinks its LED for several seconds before erasing, then
+        restarts by itself. Opening the port resets the board and would abort
+        the erase, so keep it open and poll until the device answers again.
+        """
+        self.frames = []
+        self.send(CMD_UNLOCK_ROM, bytes([ROM_UNLOCK_BYTE]))
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                rom = self.read_rom(duration=ROM_READ_TIMEOUT)
+            except (OSError, serial.SerialException):
+                # The port went away with the restart; the erase is over.
+                return self.reconnect(timeout=max(1, deadline - time.time()))
+            if rom is not None:
+                return rom
+        raise RuntimeError("device did not answer after the EEPROM erase")
+
     def reset(self):
         try:
             self.send(CMD_RESET, bytes([CMD_RESET_BYTE]))
@@ -359,29 +379,33 @@ def provision(dev, args):
     locked = rom[ADDR_INFO_LOCK] == INFO_LOCK_BYTE
     already = valid_info(rom, args.model)
 
-    if locked and not already:
-        if not args.force:
-            print("EEPROM is locked with a non-Nesso configuration.")
-            print("Use --force to erase and re-provision (this wipes the EEPROM).")
-            return 1
-        print("Erasing locked EEPROM...")
-        dev.frames = []
-        dev.send(CMD_UNLOCK_ROM, bytes([ROM_UNLOCK_BYTE]))
-        time.sleep(2.0)
-        rom = dev.reconnect(timeout=30)
-        locked = False
+    if locked and not already and not args.force:
+        print("EEPROM is locked with a different or invalid configuration.")
+        print("Use --force to erase and re-provision (this wipes the EEPROM).")
+        return 1
 
-    if locked and already and not args.force:
+    keep = already and not args.force
+    if not keep and not args.yes:
+        action = "Erase the EEPROM and write" if locked else "Write"
+        ans = input("%s provisioning data to %s? [y/N] " % (action, dev.port)).strip().lower()
+        if ans not in ("y", "yes"):
+            return 1
+
+    # The firmware rejects every EEPROM write while the info lock byte is set,
+    # so a locked device must be erased before it can be written again.
+    if locked and not keep:
+        print("Erasing locked EEPROM...")
+        rom = dev.erase_rom()
+        if rom[ADDR_INFO_LOCK] == INFO_LOCK_BYTE:
+            print("EEPROM erase failed: the device is still locked.")
+            return 1
+
+    if keep:
         print("EEPROM already contains a valid Nesso configuration.")
     else:
         info = build_info(args.model, args.hwrev, args.serial, args.made)
         checksum = hashlib.md5(info).digest()
         cfg = build_config(args.freq, args.bw, args.sf, args.cr, args.txp)
-
-        if not args.yes:
-            ans = input("Write provisioning data to %s? [y/N] " % dev.port).strip().lower()
-            if ans not in ("y", "yes"):
-                return 1
 
         print("Writing info block...")
         for i, b in enumerate(info):
@@ -400,7 +424,7 @@ def provision(dev, args):
         print("Resetting device...")
         dev.reset()
         rom = dev.reconnect()
-        if not valid_info(rom, args.model):
+        if not valid_info(rom, args.model) or bytes(rom[:CHECKSUMMED_SIZE]) != info:
             print("Provisioning verification failed (info/checksum/lock).")
             return 1
         print("Info block written and verified.")
@@ -469,7 +493,7 @@ def main():
     ap.add_argument("--cr", type=int, default=5)
     ap.add_argument("--txp", type=int, default=14)
     ap.add_argument("--no-config", action="store_true", help="do not write a default LoRa config")
-    ap.add_argument("--force", action="store_true", help="re-provision even if already valid / locked")
+    ap.add_argument("--force", action="store_true", help="erase and rewrite the EEPROM even if already valid / locked")
     ap.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     ap.add_argument("--dump", action="store_true", help="only print the current EEPROM state")
     args = ap.parse_args()
