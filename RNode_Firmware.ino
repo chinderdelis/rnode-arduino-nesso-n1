@@ -1667,6 +1667,10 @@ void work_while_waiting() { loop(); }
 
 void loop() {
   if (radio_online) {
+    #if BOARD_MODEL == BOARD_NESSO_N1
+      LoRa->handlePendingReceive();
+    #endif
+
     #if MCU_VARIANT == MCU_ESP32
       modem_packet_t *modem_packet = NULL;
       if(modem_packet_queue && xQueueReceive(modem_packet_queue, &modem_packet, 0) == pdTRUE && modem_packet) {

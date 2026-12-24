@@ -53,6 +53,10 @@ public:
 
   void onReceive(void(*callback)(int));
 
+  #if BOARD_MODEL == BOARD_NESSO_N1
+    void handlePendingReceive();
+  #endif
+
   void receive(int size = 0);
   void standby();
   void sleep();
