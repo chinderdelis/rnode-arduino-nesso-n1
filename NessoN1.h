@@ -65,12 +65,21 @@
       int  digitalRead(uint8_t pin);
 
     private:
-      void write_reg(uint8_t reg, uint8_t value);
+      bool write_reg(uint8_t reg, uint8_t value);
       uint8_t read_reg(uint8_t reg);
-      void write_bit(uint8_t reg, uint8_t bit, bool value);
+      void write_bit(uint8_t reg, uint8_t &shadow, uint8_t bit, bool value);
 
       uint8_t _addr;
       bool _present;
+
+      // Last values successfully written to the expander. Bits are changed
+      // from these copies, never from a register read, so that a failed I2C
+      // read cannot switch on unrelated outputs such as POWEROFF.
+      uint8_t _dir;
+      uint8_t _out;
+      uint8_t _hiz;
+      uint8_t _pud_en;
+      uint8_t _pud_sel;
     };
 
     extern PI4IOE5V6408 nesso_exp0;

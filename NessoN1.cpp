@@ -24,7 +24,8 @@ SPIClass nessoSPI(FSPI);
 PI4IOE5V6408 nesso_exp0;
 PI4IOE5V6408 nesso_exp1;
 
-PI4IOE5V6408::PI4IOE5V6408() : _addr(0), _present(false) { }
+PI4IOE5V6408::PI4IOE5V6408() : _addr(0), _present(false), _dir(0x00), _out(0x00),
+  _hiz(0xFF), _pud_en(0x00), _pud_sel(0x00) { }
 
 uint8_t PI4IOE5V6408::read_reg(uint8_t reg) {
   Wire.beginTransmission(_addr);
@@ -35,18 +36,24 @@ uint8_t PI4IOE5V6408::read_reg(uint8_t reg) {
   return 0xFF;
 }
 
-void PI4IOE5V6408::write_reg(uint8_t reg, uint8_t value) {
+bool PI4IOE5V6408::write_reg(uint8_t reg, uint8_t value) {
   Wire.beginTransmission(_addr);
   Wire.write(reg);
   Wire.write(value);
-  Wire.endTransmission();
+  return (Wire.endTransmission() == 0);
 }
 
-void PI4IOE5V6408::write_bit(uint8_t reg, uint8_t bit, bool value) {
-  uint8_t reg_value = read_reg(reg);
+void PI4IOE5V6408::write_bit(uint8_t reg, uint8_t &shadow, uint8_t bit, bool value) {
+  uint8_t reg_value = shadow;
   if (value) { reg_value |= (1 << bit); }
   else       { reg_value &= ~(1 << bit); }
-  write_reg(reg, reg_value);
+
+  // Unchanged values need no bus traffic. This also keeps I2C out of the
+  // critical section from which sx126x::dcd() may re-enter receive mode.
+  if (reg_value == shadow) { return; }
+
+  // On failure the shadow keeps the old value, so the next call retries.
+  if (write_reg(reg, reg_value)) { shadow = reg_value; }
 }
 
 bool PI4IOE5V6408::begin(uint8_t addr) {
@@ -63,10 +70,13 @@ bool PI4IOE5V6408::begin(uint8_t addr) {
 
   write_reg(PI4IOE_REG_IN_DEF, 0xFF);    // input default high
   write_reg(PI4IOE_REG_INT_MASK, 0xFF);  // interrupts disabled
-  write_reg(PI4IOE_REG_PUD_EN, 0x00);    // no pull-up/pull-down
-  write_reg(PI4IOE_REG_PUD_SEL, 0x00);
-  write_reg(PI4IOE_REG_DIR, 0x00);       // all inputs for now
-  write_reg(PI4IOE_REG_OUT, 0x00);
+
+  // Known state: no pulls, all inputs, outputs low and high-impedance
+  _pud_en = 0x00; write_reg(PI4IOE_REG_PUD_EN, _pud_en);
+  _pud_sel = 0x00; write_reg(PI4IOE_REG_PUD_SEL, _pud_sel);
+  _dir = 0x00; write_reg(PI4IOE_REG_DIR, _dir);
+  _out = 0x00; write_reg(PI4IOE_REG_OUT, _out);
+  _hiz = 0xFF; write_reg(PI4IOE_REG_HIZ, _hiz);
 
   return true;
 }
@@ -75,25 +85,26 @@ void PI4IOE5V6408::pinMode(uint8_t pin, uint8_t mode) {
   if (!_present) { return; }
 
   if (mode == OUTPUT) {
-    write_bit(PI4IOE_REG_PUD_EN, pin, false);
-    write_bit(PI4IOE_REG_HIZ, pin, false);
-    write_bit(PI4IOE_REG_DIR, pin, true);
+    write_bit(PI4IOE_REG_PUD_EN, _pud_en, pin, false);
+    write_bit(PI4IOE_REG_HIZ, _hiz, pin, false);
+    write_bit(PI4IOE_REG_DIR, _dir, pin, true);
   } else {
-    write_bit(PI4IOE_REG_DIR, pin, false);
+    write_bit(PI4IOE_REG_DIR, _dir, pin, false);
     if (mode == INPUT_PULLUP) {
-      write_bit(PI4IOE_REG_PUD_SEL, pin, true);
-      write_bit(PI4IOE_REG_PUD_EN, pin, true);
+      write_bit(PI4IOE_REG_PUD_SEL, _pud_sel, pin, true);
+      write_bit(PI4IOE_REG_PUD_EN, _pud_en, pin, true);
     } else if (mode == INPUT_PULLDOWN) {
-      write_bit(PI4IOE_REG_PUD_SEL, pin, false);
-      write_bit(PI4IOE_REG_PUD_EN, pin, true);
+      write_bit(PI4IOE_REG_PUD_SEL, _pud_sel, pin, false);
+      write_bit(PI4IOE_REG_PUD_EN, _pud_en, pin, true);
     } else {
-      write_bit(PI4IOE_REG_PUD_EN, pin, false);
+      write_bit(PI4IOE_REG_PUD_EN, _pud_en, pin, false);
     }
   }
 }
 
 void PI4IOE5V6408::digitalWrite(uint8_t pin, uint8_t value) {
-  write_bit(PI4IOE_REG_OUT, pin, value == HIGH);
+  if (!_present) { return; }
+  write_bit(PI4IOE_REG_OUT, _out, pin, value == HIGH);
 }
 
 int PI4IOE5V6408::digitalRead(uint8_t pin) {
