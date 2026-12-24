@@ -341,6 +341,11 @@ The repository includes ready-to-flash images in
 
 ### Web flasher (application update only)
 
+> The web flasher does not update the stored firmware hash. After flashing a
+> version different from the installed one, run `tools/provision_nesso.py` with
+> the new `firmware.bin`, or the device reports an invalid firmware and the radio
+> does not start.
+
 Open [nesso-rnode-flasher.pages.dev](https://nesso-rnode-flasher.pages.dev) in
 Chrome or Edge, select `Arduino Nesso N1`, leave the file input empty to use the
 bundled image, click `Flash Now` and choose the serial port. The flasher
@@ -543,7 +548,8 @@ Il device continua a riportare la versione `1.86`.
 
 Aggiornamento da browser: <https://nesso-rnode-flasher.pages.dev>, fork di
 `liamcottle/rnode-flasher` con sorgente in
-`chinderdelis/rnode-arduino-nesso-web-flasher`. Scrive solo l'app a `0x10000`:
+`chinderdelis/rnode-arduino-nesso-web-flasher`. Dopo l'aggiornamento va eseguito
+`tools/provision_nesso.py` per aggiornare l'impronta del firmware. Scrive solo l'app a `0x10000`:
 il device deve già eseguire RNode ed essere provisionato. Per la prima
 installazione usare l'immagine factory e il provisioning descritti sopra.
 
