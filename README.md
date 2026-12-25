@@ -520,6 +520,10 @@ unsigned.io; the SX126x and SX127x drivers are MIT-licensed. See
 [`NOTICE`](./NOTICE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
 for attributions and third-party license texts.
 
+## Credits
+
+Nesso N1 port by [Antonino Albanese (chinderdelis)](https://github.com/chinderdelis), based on [RNode Firmware](https://github.com/markqvist/RNode_Firmware) by Mark Qvist.
+
 ## Italiano
 
 Port sperimentale del firmware RNode per Arduino Nesso N1 (ESP32-C6 + SX1262),
